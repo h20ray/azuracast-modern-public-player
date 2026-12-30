@@ -98,6 +98,8 @@ $assetVer = static function (string $file): string {
     return $mtime !== false ? ('?v=' . $mtime) : '';
 };
 $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' : 'light dark');
+$faviconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111114"/><text x="32" y="40" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="24" font-weight="700" fill="#f4f3ef">' . htmlspecialchars($initials, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</text><circle cx="49" cy="15" r="5" fill="' . $accentColor . '"/></svg>';
+$faviconDataUri = 'data:image/svg+xml,' . rawurlencode($faviconSvg);
 ?>
 <!doctype html>
 <html lang="en" data-theme="<?= $e($theme) ?>" data-mode="full" data-aura="<?= $showVisualizer ? 'on' : 'off' ?>" style="--accent: <?= $e($accentColor) ?>;">
@@ -106,6 +108,12 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="<?= $e($themeMetaContent) ?>">
   <meta name="theme-color" content="<?= $e($accentColor) ?>">
+<?php if ($logoUrl !== ''): ?>
+  <link rel="icon" href="<?= $e($logoUrl) ?>">
+  <link rel="apple-touch-icon" href="<?= $e($logoUrl) ?>">
+<?php else: ?>
+  <link rel="icon" type="image/svg+xml" href="<?= $e($faviconDataUri) ?>">
+<?php endif; ?>
   <title><?= $e($pageTitle ?? ($stationName . ' — Live Radio')) ?></title>
   <meta name="description" content="<?= $e($pageDescription ?? ($tagline !== '' ? $tagline : ('Listen live to ' . $stationName))) ?>">
 <?php if ($pageUrlSafe !== ''): ?>
@@ -173,8 +181,8 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
           <span class="listener-label">listening</span>
         </span>
 
-        <button type="button" class="ghost-btn" id="open-share-btn" aria-label="Share and embed player" title="Share &amp; Embed">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0-12L7.5 7.5M12 3l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <button type="button" class="tonal-icon-btn" id="open-share-btn" aria-label="Share and embed player" title="Share &amp; Embed">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0-12L7.5 7.5M12 3l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </div>
     </header>
@@ -213,7 +221,7 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
             <span class="eyebrow" id="live-badge-label">NOW PLAYING</span>
             <span class="eyebrow-album" id="track-album" hidden></span>
             <span class="sleep-readout" id="sleep-badge" hidden aria-live="polite">
-              <svg viewBox="0 0 24 24" class="icon-xs" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+              <svg viewBox="0 0 24 24" class="icon-xs" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="1.85"/><path d="M12 9v4l2.5 1.5M5 4.5 2.5 7M19 4.5 21.5 7" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span id="sleep-countdown"></span>
             </span>
           </div>
@@ -246,7 +254,7 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
               title="Sleep timer"
               <?= $showSleepTimer ? '' : ' hidden' ?>
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M12 9v4l2.5 1.5M5 4.5 2.5 7M19 4.5 21.5 7M7.5 19.5 6 21M16.5 19.5 18 21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
 
             <div class="volume-cluster">
@@ -298,8 +306,17 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
 
         <p class="playback-feedback" id="playback-feedback" role="status" aria-live="polite"></p>
 
-        <!-- Unboxed Recently Played Shelf -->
+        <!-- Unboxed Recently Played Shelf w/ Gemini Live Horizon Seam Aura -->
         <aside class="history-shelf" id="history-panel" aria-labelledby="history-heading"<?= $showHistory ? '' : ' hidden' ?>>
+          <div class="horizon-aura" aria-hidden="true">
+            <div class="horizon-bloom">
+              <span class="horizon-lobe horizon-lobe-1"></span>
+              <span class="horizon-lobe horizon-lobe-2"></span>
+              <span class="horizon-lobe horizon-lobe-3"></span>
+              <span class="horizon-bloom-core"></span>
+            </div>
+            <div class="horizon-seam"></div>
+          </div>
           <div class="shelf-head">
             <h3 id="history-heading" class="shelf-eyebrow">Recently Played</h3>
             <button
@@ -346,8 +363,8 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
     <div class="dialog-header">
       <h1 id="sleep-dialog-title" class="dialog-title">Sleep Timer</h1>
       <form method="dialog">
-        <button type="submit" value="close" class="ghost-btn" aria-label="Close sleep timer">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <button type="submit" value="close" class="tonal-icon-btn is-compact" aria-label="Close sleep timer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
         </button>
       </form>
     </div>
@@ -372,8 +389,8 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
     <div class="dialog-header">
       <h1 id="share-dialog-title" class="dialog-title">Share &amp; Embed</h1>
       <form method="dialog">
-        <button type="submit" value="close" class="ghost-btn" aria-label="Close share dialog">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <button type="submit" value="close" class="tonal-icon-btn is-compact" aria-label="Close share dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
         </button>
       </form>
     </div>

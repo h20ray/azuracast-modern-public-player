@@ -39,6 +39,23 @@ $assetVer = static function (string $file): string {
     $mtime = is_file($path) ? @filemtime($path) : false;
     return $mtime !== false ? ('?v=' . $mtime) : '';
 };
+$initials = '';
+foreach (preg_split('/\s+/u', trim($stationName)) ?: [] as $w) {
+    if ($w === '') {
+        continue;
+    }
+    $initials .= function_exists('mb_substr') && function_exists('mb_strtoupper')
+        ? mb_strtoupper(mb_substr($w, 0, 1))
+        : strtoupper(substr($w, 0, 1));
+    if (strlen($initials) >= 2) {
+        break;
+    }
+}
+if ($initials === '') {
+    $initials = 'FM';
+}
+$faviconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111114"/><text x="32" y="40" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="24" font-weight="700" fill="#f4f3ef">' . htmlspecialchars($initials, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</text><circle cx="49" cy="15" r="5" fill="' . $accentColor . '"/></svg>';
+$faviconDataUri = 'data:image/svg+xml,' . rawurlencode($faviconSvg);
 $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' : 'light dark');
 ?>
 <!doctype html>
@@ -47,6 +64,12 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="<?= $e($themeMetaContent) ?>">
+<?php if ($logoUrl !== ''): ?>
+  <link rel="icon" href="<?= $e($logoUrl) ?>">
+  <link rel="apple-touch-icon" href="<?= $e($logoUrl) ?>">
+<?php else: ?>
+  <link rel="icon" type="image/svg+xml" href="<?= $e($faviconDataUri) ?>">
+<?php endif; ?>
   <title><?= $e($pageTitle ?? ($stationName . ' — Embed Player')) ?></title>
   <link rel="stylesheet" href="<?= $e($assetsBaseSafe . '/player.css' . $assetVer('player.css')) ?>">
   <script type="application/json" id="player-bootstrap"><?= $bootstrapJson ?></script>
@@ -120,13 +143,13 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
         <div class="embed-aux">
           <button
             type="button"
-            class="ghost-btn is-compact"
+            class="tonal-icon-btn is-compact"
             id="mute-btn"
             aria-label="Mute audio"
             aria-pressed="false"
           >
-            <svg class="vol-high-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.5 8.8a4.5 4.5 0 0 1 0 6.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            <svg class="vol-mute-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <svg class="vol-high-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M16.5 8.8a4.5 4.5 0 0 1 0 6.4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+            <svg class="vol-mute-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
           </button>
 
 <?php if ($publicUrlSafe !== ''): ?>
@@ -134,15 +157,24 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
             href="<?= $e($publicUrlSafe) ?>"
             target="_blank"
             rel="noopener noreferrer"
-            class="ghost-btn is-compact"
+            class="tonal-icon-btn is-compact"
             aria-label="Open full player"
             title="Open full player"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8.5 8.5M18 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8.5 8.5M18 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
 <?php endif; ?>
         </div>
       </div>
+    </div>
+
+    <div class="horizon-aura is-embed" aria-hidden="true">
+      <div class="horizon-bloom">
+        <span class="horizon-lobe horizon-lobe-1"></span>
+        <span class="horizon-lobe horizon-lobe-2"></span>
+        <span class="horizon-bloom-core"></span>
+      </div>
+      <div class="horizon-seam"></div>
     </div>
 
     <div class="visually-hidden" id="sr-announcer" role="status" aria-live="polite" aria-atomic="true"></div>

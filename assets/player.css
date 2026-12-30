@@ -452,36 +452,38 @@ html[data-mode="full"] body {
 
 .artwork-aura {
   position: absolute;
-  inset: -42px;
+  inset: -38px;
   z-index: 0;
   pointer-events: none;
   border-radius: 50%;
-  opacity: calc(0.28 + var(--aura-energy) * 0.56);
-  transform: scale(calc(0.96 + var(--aura-bass) * 0.11));
+  opacity: calc(0.16 + var(--aura-energy) * 0.24);
+  transform: scale(calc(0.96 + var(--aura-bass) * 0.08));
   transition: opacity 0.65s ease;
   will-change: transform, opacity;
 }
 
 :root[data-theme="light"] .artwork-aura {
-  opacity: calc(0.28 + var(--aura-energy) * 0.42);
+  opacity: calc(0.16 + var(--aura-energy) * 0.2);
 }
 
 :root[data-theme="light"] .aura-orb {
-  filter: blur(50px) saturate(1.55);
+  filter: blur(50px) saturate(1.5);
 }
 
 @media (prefers-color-scheme: light) {
   :root[data-theme="auto"] .artwork-aura {
-    opacity: calc(0.28 + var(--aura-energy) * 0.42);
+    opacity: calc(0.16 + var(--aura-energy) * 0.2);
   }
   :root[data-theme="auto"] .aura-orb {
-    filter: blur(50px) saturate(1.55);
+    filter: blur(50px) saturate(1.5);
   }
 }
 
 :root[data-aura="off"] .artwork-aura,
 :root[data-aura="off"] .play-halo-wrap::before,
-:root[data-aura="off"] .play-halo-wrap::after {
+:root[data-aura="off"] .play-halo-wrap::after,
+:root[data-aura="off"] .horizon-bloom,
+:root[data-aura="off"] .horizon-seam::after {
   opacity: 0 !important;
   visibility: hidden;
 }
@@ -715,32 +717,32 @@ body.is-playing .artwork-pedestal {
 }
 
 body[data-playing="true"] .play-halo-wrap::before {
-  opacity: calc(0.46 + var(--aura-energy) * 0.42);
-  animation: halo-spin 9s linear infinite;
+  opacity: calc(0.24 + var(--aura-energy) * 0.22);
+  animation: halo-spin 11s linear infinite;
 }
 
 body[data-playing="true"] .play-halo-wrap::after {
-  opacity: calc(0.36 + var(--aura-bass) * 0.4);
+  opacity: calc(0.18 + var(--aura-bass) * 0.2);
 }
 
 :root[data-theme="light"] body[data-playing="true"] .play-halo-wrap::before {
-  opacity: calc(0.28 + var(--aura-energy) * 0.26);
-  filter: blur(15px) saturate(1.7) brightness(1.12);
+  opacity: calc(0.18 + var(--aura-energy) * 0.18);
+  filter: blur(15px) saturate(1.65) brightness(1.12);
 }
 
 :root[data-theme="light"] body[data-playing="true"] .play-halo-wrap::after {
-  opacity: calc(0.16 + var(--aura-bass) * 0.22);
-  filter: blur(10px) saturate(1.55) brightness(1.15);
+  opacity: calc(0.1 + var(--aura-bass) * 0.14);
+  filter: blur(10px) saturate(1.5) brightness(1.15);
 }
 
 @media (prefers-color-scheme: light) {
   :root[data-theme="auto"] body[data-playing="true"] .play-halo-wrap::before {
-    opacity: calc(0.28 + var(--aura-energy) * 0.26);
-    filter: blur(15px) saturate(1.7) brightness(1.12);
+    opacity: calc(0.18 + var(--aura-energy) * 0.18);
+    filter: blur(15px) saturate(1.65) brightness(1.12);
   }
   :root[data-theme="auto"] body[data-playing="true"] .play-halo-wrap::after {
-    opacity: calc(0.16 + var(--aura-bass) * 0.22);
-    filter: blur(10px) saturate(1.55) brightness(1.15);
+    opacity: calc(0.1 + var(--aura-bass) * 0.14);
+    filter: blur(10px) saturate(1.5) brightness(1.15);
   }
 }
 
@@ -819,8 +821,8 @@ body[data-playing="true"] .play-halo-wrap::after {
 }
 
 .tonal-icon-btn {
-  min-width: 42px;
-  min-height: 42px;
+  min-width: 40px;
+  min-height: 40px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -829,7 +831,18 @@ body[data-playing="true"] .play-halo-wrap::after {
   cursor: pointer;
   display: inline-grid;
   place-items: center;
+  text-decoration: none;
   transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.tonal-icon-btn.is-compact {
+  min-width: 34px;
+  min-height: 34px;
+}
+
+.tonal-icon-btn.is-compact svg {
+  width: 16px;
+  height: 16px;
 }
 
 .tonal-icon-btn:hover {
@@ -956,16 +969,228 @@ body[data-playing="true"] .play-halo-wrap::after {
   display: none;
 }
 
-/* ── Unboxed Recently Played Shelf (Clean 4-Row Window) ───────────────────── */
+/* ── Gemini Live Horizon Seam Aura + Unboxed Recently Played Shelf ─────────── */
 
 .history-shelf {
-  padding-top: 18px;
-  margin-top: 4px;
-  border-top: 1px solid var(--hairline);
+  position: relative;
+  margin-top: 26px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-width: 540px;
+}
+
+.horizon-aura {
+  position: relative;
+  height: 2px;
+  margin-bottom: 10px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.horizon-aura.is-embed {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  margin: 0;
+  z-index: 3;
+}
+
+.horizon-seam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--hairline);
+}
+
+.horizon-seam::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--aura-c1) 20%,
+    var(--aura-c2) 50%,
+    var(--aura-c3) 80%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--aura-c2) 65%, transparent),
+    0 0 24px color-mix(in srgb, var(--aura-c1) 45%, transparent);
+  opacity: 0.2;
+  transform-origin: center;
+  transform: scaleX(0.65);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+body[data-playing="true"] .horizon-seam::after {
+  opacity: calc(0.62 + var(--aura-energy) * 0.38);
+  transform: scaleX(calc(0.84 + var(--aura-energy) * 0.16));
+}
+
+.horizon-aura.is-embed .horizon-seam {
+  background: transparent;
+}
+
+/* Clip ONLY at the bottom edge (flush against the seam); infinite soft space upward */
+.horizon-bloom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 84px;
+  clip-path: inset(-120px -60px 0 -60px);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.1;
+  transition: opacity 0.65s ease;
+}
+
+.horizon-aura.is-embed .horizon-seam::after {
+  height: 2px;
+}
+
+body[data-playing="true"] .horizon-aura.is-embed .horizon-seam::after {
+  opacity: calc(0.84 + var(--aura-energy) * 0.16);
+}
+
+.horizon-aura.is-embed .horizon-bloom {
+  height: 56px;
+}
+
+body[data-playing="true"] .horizon-bloom {
+  opacity: calc(0.76 + var(--aura-energy) * 0.24);
+}
+
+:root[data-theme="light"] .horizon-bloom {
+  mix-blend-mode: normal;
+  filter: saturate(1.65);
+}
+
+:root[data-theme="light"] body[data-playing="true"] .horizon-bloom {
+  opacity: calc(0.4 + var(--aura-energy) * 0.32);
+}
+
+:root[data-theme="light"] .horizon-seam::after {
+  filter: saturate(1.5);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--aura-c2) 45%, transparent);
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme="auto"] .horizon-bloom {
+    mix-blend-mode: normal;
+    filter: saturate(1.65);
+  }
+  :root[data-theme="auto"] body[data-playing="true"] .horizon-bloom {
+    opacity: calc(0.4 + var(--aura-energy) * 0.32);
+  }
+  :root[data-theme="auto"] .horizon-seam::after {
+    filter: saturate(1.5);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--aura-c2) 45%, transparent);
+  }
+}
+
+.horizon-lobe {
+  position: absolute;
+  bottom: -14px;
+  border-radius: 50%;
+  transform-origin: center bottom;
+  filter: blur(22px);
+  will-change: transform;
+}
+
+.horizon-lobe-1 {
+  left: 6%;
+  width: 44%;
+  height: 52px;
+  background: radial-gradient(ellipse at center, var(--aura-c1) 0%, transparent 72%);
+  transform: scaleY(calc(0.45 + var(--aura-bass) * 0.75)) scaleX(calc(0.84 + var(--aura-energy) * 0.24));
+  animation: horizon-sway-1 14s ease-in-out infinite alternate;
+}
+
+.horizon-lobe-2 {
+  left: 28%;
+  width: 48%;
+  height: 62px;
+  background: radial-gradient(ellipse at center, var(--aura-c2) 0%, transparent 70%);
+  transform: scaleY(calc(0.5 + var(--aura-bass) * 0.9)) scaleX(calc(0.88 + var(--aura-energy) * 0.22));
+  animation: horizon-sway-2 11s ease-in-out infinite alternate;
+}
+
+.horizon-lobe-3 {
+  right: 6%;
+  width: 40%;
+  height: 48px;
+  background: radial-gradient(ellipse at center, var(--aura-c3) 0%, transparent 72%);
+  transform: scaleY(calc(0.42 + var(--aura-bass) * 0.68)) scaleX(calc(0.82 + var(--aura-energy) * 0.26));
+  animation: horizon-sway-3 16s ease-in-out infinite alternate;
+}
+
+.horizon-bloom-core {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: -6px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, var(--aura-c1), color-mix(in srgb, var(--aura-c2) 85%, #ffffff), var(--aura-c3), transparent);
+  filter: blur(11px);
+  opacity: calc(0.42 + var(--aura-energy) * 0.45);
+  transform-origin: center bottom;
+  transform: scaleY(calc(0.65 + var(--aura-bass) * 0.7));
+}
+
+:root[data-theme="light"] .horizon-bloom-core {
+  opacity: calc(0.28 + var(--aura-energy) * 0.28);
+}
+
+.horizon-aura.is-embed .horizon-lobe {
+  bottom: -10px;
+  filter: blur(18px);
+}
+
+.horizon-aura.is-embed .horizon-lobe-1 {
+  left: 8%;
+  width: 52%;
+  height: 36px;
+}
+
+.horizon-aura.is-embed .horizon-lobe-2 {
+  left: 38%;
+  width: 52%;
+  height: 40px;
+}
+
+.horizon-aura.is-embed .horizon-bloom-core {
+  height: 16px;
+  filter: blur(9px);
+}
+
+body:not([data-playing="true"]) .horizon-lobe {
+  animation-play-state: paused;
+}
+
+@keyframes horizon-sway-1 {
+  0% { margin-left: 0%; }
+  100% { margin-left: 7%; }
+}
+
+@keyframes horizon-sway-2 {
+  0% { margin-left: -4%; }
+  100% { margin-left: 5%; }
+}
+
+@keyframes horizon-sway-3 {
+  0% { margin-right: 0%; }
+  100% { margin-right: 6%; }
 }
 
 .shelf-head {
@@ -1471,7 +1696,7 @@ body.embed-body {
 .embed-aux {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
 }
 
 @container (max-width: 420px) {

@@ -127,6 +127,7 @@ if ($initials === '') {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="<?= $e('data:image/svg+xml,' . rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0c0d10"/><circle cx="32" cy="32" r="10" fill="#e8a849"/></svg>')) ?>">
   <title>Player Studio — <?= $e($selectedName) ?></title>
   <link rel="stylesheet" href="<?= $e($assetsBaseSafe . '/admin.css' . $assetVer('admin.css')) ?>">
 </head>
