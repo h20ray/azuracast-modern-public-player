@@ -36,11 +36,15 @@ final class AssetAction
         $this->assetsDir = rtrim($assetsDir ?? dirname(__DIR__) . '/assets', "/\\");
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     public function serveAsset(
         ServerRequestInterface $request,
         ResponseInterface $response,
-        string $file
+        array $params = []
     ): ResponseInterface {
+        $file = is_string($params['file'] ?? null) ? $params['file'] : '';
         if (!array_key_exists($file, self::ALLOWED_ASSETS)) {
             return $this->notFound($response);
         }
@@ -70,11 +74,15 @@ final class AssetAction
             ->withHeader('Cache-Control', 'public, max-age=3600');
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     public function serveLogo(
         ServerRequestInterface $request,
         ResponseInterface $response,
-        string $file
+        array $params = []
     ): ResponseInterface {
+        $file = is_string($params['file'] ?? null) ? $params['file'] : '';
         // Strict basename allowlist: lowercase slug + allowed image extension only.
         if (preg_match('/^[a-z0-9_-]+\.(png|jpg|jpeg|webp|svg)$/', $file, $matches) !== 1) {
             return $this->notFound($response);

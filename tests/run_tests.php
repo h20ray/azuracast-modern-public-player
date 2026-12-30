@@ -837,30 +837,30 @@ namespace {
     // -----------------------------------------------------------------------
     $assetAction = new AssetAction($store, $assetsDir);
 
-    $cssResp = $assetAction->serveAsset(new FakeRequest(), new FakeResponse(), 'player.css');
+    $cssResp = $assetAction->serveAsset(new FakeRequest(), new FakeResponse(), ['file' => 'player.css']);
     $assertSame(200, $cssResp->getStatusCode(), 'player.css served 200');
     $assertSame('text/css; charset=utf-8', $cssResp->getHeaderLine('Content-Type'), 'player.css Content-Type');
     $assertSame('nosniff', $cssResp->getHeaderLine('X-Content-Type-Options'), 'player.css nosniff');
     $assert($cssResp->getHeaderLine('Cache-Control') !== '', 'player.css Cache-Control set');
 
     foreach (['../src/BrandingStore.php', '../../etc/passwd', 'secret.php', 'player.php', 'unknown.css', '..\\player.css'] as $badAsset) {
-        $badResp = $assetAction->serveAsset(new FakeRequest(), new FakeResponse(), $badAsset);
+        $badResp = $assetAction->serveAsset(new FakeRequest(), new FakeResponse(), ['file' => $badAsset]);
         $assertSame(404, $badResp->getStatusCode(), "blocked asset path: {$badAsset}");
     }
 
-    $svgResp = $assetAction->serveLogo(new FakeRequest(), new FakeResponse(), 'demo_radio.svg');
+    $svgResp = $assetAction->serveLogo(new FakeRequest(), new FakeResponse(), ['file' => 'demo_radio.svg']);
     $assertSame(200, $svgResp->getStatusCode(), 'uploaded SVG served 200');
     $assertSame('image/svg+xml', $svgResp->getHeaderLine('Content-Type'), 'uploaded SVG Content-Type');
     $assertSame('nosniff', $svgResp->getHeaderLine('X-Content-Type-Options'), 'uploaded SVG nosniff');
     $assertSame("default-src 'none'; sandbox", $svgResp->getHeaderLine('Content-Security-Policy'), 'uploaded SVG sandbox CSP');
 
-    $jpgResp = $assetAction->serveLogo(new FakeRequest(), new FakeResponse(), 'demo_jpg.jpg');
+    $jpgResp = $assetAction->serveLogo(new FakeRequest(), new FakeResponse(), ['file' => 'demo_jpg.jpg']);
     $assertSame(200, $jpgResp->getStatusCode(), 'uploaded JPEG served 200');
     $assertSame('image/jpeg', $jpgResp->getHeaderLine('Content-Type'), 'uploaded JPEG Content-Type');
     $assertSame('', $jpgResp->getHeaderLine('Content-Security-Policy'), 'non-SVG logo does not add SVG sandbox CSP');
 
     foreach (['../stations.json', 'demo_radio.php', 'DEMO_RADIO.svg', 'sub/demo_radio.svg', "demo_radio.svg\0.png"] as $badLogo) {
-        $badResp = $assetAction->serveLogo(new FakeRequest(), new FakeResponse(), $badLogo);
+        $badResp = $assetAction->serveLogo(new FakeRequest(), new FakeResponse(), ['file' => $badLogo]);
         $assertSame(404, $badResp->getStatusCode(), "blocked logo path: {$badLogo}");
     }
 
@@ -938,11 +938,11 @@ namespace {
     // CSRF rejection on all POST endpoints
     foreach (['save', 'uploadLogo', 'deleteLogo', 'reset'] as $method) {
         $badCsrfReq = new FakeRequest(parsedBody: ['csrf' => 'WRONGTOKEN'], csrf: $csrf, session: $session);
-        $badCsrfResp = $adminAction->{$method}($badCsrfReq, new FakeResponse(), 'demo_radio');
+        $badCsrfResp = $adminAction->{$method}($badCsrfReq, new FakeResponse(), ['station_id' => 'demo_radio']);
         $assertSame(403, $badCsrfResp->getStatusCode(), "admin {$method} rejects invalid CSRF with 403");
 
         $missingCsrfReq = new FakeRequest(parsedBody: [], csrf: $csrf, session: $session);
-        $missingCsrfResp = $adminAction->{$method}($missingCsrfReq, new FakeResponse(), 'demo_radio');
+        $missingCsrfResp = $adminAction->{$method}($missingCsrfReq, new FakeResponse(), ['station_id' => 'demo_radio']);
         $assertSame(403, $missingCsrfResp->getStatusCode(), "admin {$method} rejects missing CSRF with 403");
     }
 
@@ -965,7 +965,7 @@ namespace {
         csrf: $csrf,
         session: $session
     );
-    $saveResp = $adminAction->save($saveReq, new FakeResponse(), 'demo_radio');
+    $saveResp = $adminAction->save($saveReq, new FakeResponse(), ['station_id' => 'demo_radio']);
     $assertSame(302, $saveResp->getStatusCode(), 'admin save redirects on success');
     $assertSame('/play-admin/demo_radio', $saveResp->getHeaderLine('Location'), 'admin save redirects back to station');
 
@@ -978,13 +978,13 @@ namespace {
     $assertSame(false, $saved['show_sleep_timer'], 'unchecked sleep timer persisted false');
 
     // Flash message popped once on next GET
-    $afterSave = json_decode((string)$adminAction->edit(new FakeRequest(csrf: $csrf, session: $session), new FakeResponse(), 'demo_radio')->getBody(), true);
+    $afterSave = json_decode((string)$adminAction->edit(new FakeRequest(csrf: $csrf, session: $session), new FakeResponse(), ['station_id' => 'demo_radio'])->getBody(), true);
     $assertSame('success', $afterSave['flash']['type'], 'flash type is success after save');
-    $secondGet = json_decode((string)$adminAction->edit(new FakeRequest(csrf: $csrf, session: $session), new FakeResponse(), 'demo_radio')->getBody(), true);
+    $secondGet = json_decode((string)$adminAction->edit(new FakeRequest(csrf: $csrf, session: $session), new FakeResponse(), ['station_id' => 'demo_radio'])->getBody(), true);
     $assertSame(null, $secondGet['flash'], 'flash cleared after being popped');
 
     // Delete logo via admin endpoint
-    $delLogoResp = $adminAction->deleteLogo(new FakeRequest(parsedBody: ['csrf' => 'Token12345'], csrf: $csrf, session: $session), new FakeResponse(), 'demo_radio');
+    $delLogoResp = $adminAction->deleteLogo(new FakeRequest(parsedBody: ['csrf' => 'Token12345'], csrf: $csrf, session: $session), new FakeResponse(), ['station_id' => 'demo_radio']);
     $assertSame(302, $delLogoResp->getStatusCode(), 'admin deleteLogo redirects');
     $assert(!is_file($store->getLogosDir() . '/demo_radio.svg'), 'SVG deleted from disk by admin deleteLogo');
     $afterDel = $store->getForStation('demo_radio', 'Demo Radio', 'Desc A');
@@ -998,18 +998,18 @@ namespace {
         csrf: $csrf,
         session: $session
     );
-    $upResp = $adminAction->uploadLogo($upReq, new FakeResponse(), 'demo_radio');
+    $upResp = $adminAction->uploadLogo($upReq, new FakeResponse(), ['station_id' => 'demo_radio']);
     $assertSame(302, $upResp->getStatusCode(), 'admin uploadLogo redirects');
     $assert(is_file($store->getLogosDir() . '/demo_radio.png'), 'uploaded logo saved by admin uploadLogo');
 
     // Reset station via admin endpoint
-    $resetResp = $adminAction->reset(new FakeRequest(parsedBody: ['csrf' => 'Token12345'], csrf: $csrf, session: $session), new FakeResponse(), 'demo_radio');
+    $resetResp = $adminAction->reset(new FakeRequest(parsedBody: ['csrf' => 'Token12345'], csrf: $csrf, session: $session), new FakeResponse(), ['station_id' => 'demo_radio']);
     $assertSame(302, $resetResp->getStatusCode(), 'admin reset redirects');
     $assert(!$store->hasCustom('demo_radio'), 'station removed from stations.json after reset');
     $assert(!is_file($store->getLogosDir() . '/demo_radio.png'), 'logo file removed on reset');
 
     // Unknown station returns 404
-    $assertSame(404, $adminAction->edit(new FakeRequest(csrf: $csrf, session: $session), new FakeResponse(), 'missing')->getStatusCode(), 'unknown station returns 404');
+    $assertSame(404, $adminAction->edit(new FakeRequest(csrf: $csrf, session: $session), new FakeResponse(), ['station_id' => 'missing'])->getStatusCode(), 'unknown station returns 404');
 
     // -----------------------------------------------------------------------
     // 7. RouteRegistrar route patterns & LIFO middleware order

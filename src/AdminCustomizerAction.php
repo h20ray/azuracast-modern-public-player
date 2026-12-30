@@ -49,11 +49,15 @@ final class AdminCustomizerAction
         return $this->renderEditor($request, $response, $allStations[0], $allStations);
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     public function edit(
         ServerRequestInterface $request,
         ResponseInterface $response,
-        string $station_id
+        array $params = []
     ): ResponseInterface {
+        $station_id = is_string($params['station_id'] ?? null) ? $params['station_id'] : '';
         $stationObj = $this->stationRepo->findByIdentifier($station_id);
         if ($stationObj === null) {
             $response->getBody()->write('Station not found.');
@@ -66,11 +70,15 @@ final class AdminCustomizerAction
         return $this->renderEditor($request, $response, $stationObj, $allStations);
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     public function save(
         ServerRequestInterface $request,
         ResponseInterface $response,
-        string $station_id
+        array $params = []
     ): ResponseInterface {
+        $station_id = is_string($params['station_id'] ?? null) ? $params['station_id'] : '';
         $stationObj = $this->stationRepo->findByIdentifier($station_id);
         if ($stationObj === null) {
             return $this->plainError($response, 404, 'Station not found.');
@@ -112,11 +120,15 @@ final class AdminCustomizerAction
         return $this->redirectToStation($response, $shortName);
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     public function uploadLogo(
         ServerRequestInterface $request,
         ResponseInterface $response,
-        string $station_id
+        array $params = []
     ): ResponseInterface {
+        $station_id = is_string($params['station_id'] ?? null) ? $params['station_id'] : '';
         $stationObj = $this->stationRepo->findByIdentifier($station_id);
         if ($stationObj === null) {
             return $this->plainError($response, 404, 'Station not found.');
@@ -147,11 +159,15 @@ final class AdminCustomizerAction
         return $this->redirectToStation($response, $shortName);
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     public function deleteLogo(
         ServerRequestInterface $request,
         ResponseInterface $response,
-        string $station_id
+        array $params = []
     ): ResponseInterface {
+        $station_id = is_string($params['station_id'] ?? null) ? $params['station_id'] : '';
         $stationObj = $this->stationRepo->findByIdentifier($station_id);
         if ($stationObj === null) {
             return $this->plainError($response, 404, 'Station not found.');
@@ -172,11 +188,15 @@ final class AdminCustomizerAction
         return $this->redirectToStation($response, $shortName);
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     public function reset(
         ServerRequestInterface $request,
         ResponseInterface $response,
-        string $station_id
+        array $params = []
     ): ResponseInterface {
+        $station_id = is_string($params['station_id'] ?? null) ? $params['station_id'] : '';
         $stationObj = $this->stationRepo->findByIdentifier($station_id);
         if ($stationObj === null) {
             return $this->plainError($response, 404, 'Station not found.');
