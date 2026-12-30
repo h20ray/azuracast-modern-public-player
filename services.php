@@ -7,6 +7,7 @@ use Plugin\ModernPublicPlayer\AdminCustomizerAction;
 use Plugin\ModernPublicPlayer\AssetAction;
 use Plugin\ModernPublicPlayer\BrandingStore;
 use Plugin\ModernPublicPlayer\PlayerPageAction;
+use Plugin\ModernPublicPlayer\PwaAction;
 use Plugin\ModernPublicPlayer\RouteRegistrar;
 use Plugin\ModernPublicPlayer\ViewHookListener;
 use Psr\Container\ContainerInterface;
@@ -36,6 +37,10 @@ return [
     PlayerPageAction::class => static fn (ContainerInterface $di): PlayerPageAction => new PlayerPageAction(
         $di->get(BrandingStore::class),
         __DIR__ . '/templates'
+    ),
+
+    PwaAction::class => static fn (ContainerInterface $di): PwaAction => new PwaAction(
+        $di->get(BrandingStore::class)
     ),
 
     AdminCustomizerAction::class => static fn (ContainerInterface $di): AdminCustomizerAction => new AdminCustomizerAction(

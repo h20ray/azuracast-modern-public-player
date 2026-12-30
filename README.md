@@ -6,14 +6,15 @@ A zero-dependency, open-source plugin for **AzuraCast 0.24.x** that adds a borde
 
 ## Features
 
-- **Elevated Editorial Design (v2.1.0)** — Apple Music / NTS Radio / Dieter Rams-inspired **borderless tonal surface hierarchy** (no harsh wireframe boxes), tight editorial display typography, warm studio amber default accent (`#e8a849`), and a crisp warm gallery **light mode** alongside dark and `auto` themes.
+- **Elevated Editorial Design (v2.3.0)** — Apple Music / NTS Radio / Dieter Rams-inspired **borderless tonal surface hierarchy** (no harsh wireframe boxes), tight editorial display typography, warm studio amber default accent (`#e8a849`), and a crisp warm gallery **light mode** alongside dark and `auto` themes.
 - **Ambient Artwork Mesh & Film Grain** — full-bleed multi-layer blurred album-art backdrop that smoothly cross-fades on track change, finished with an ultra-subtle film grain overlay to eliminate gradient banding.
 - **Automatic AzuraCast Sidebar Integration** — hooks `App\Event\BuildView` to inject `panel-nav.js` (SPA-safe via `MutationObserver` and history hooks) so **Modern Player** (`/play/{station}`) and **Player Customizer** (`/play-admin/{id}`) appear right inside each station's **Public Pages** submenu and Station Overview card, plus a one-click **Modern Player** shortcut in the Admin/Dashboard sidebar.
-- **Modern Public Player (`/play/{station}`)** — asymmetric broadcast stage with museum-framed hero artwork, subtle play/pause scale transition, sculpted borderless transport, and responsive mobile layout.
+- **Modern Public Player (`/play/{station}`)** — asymmetric broadcast stage with museum-framed hero artwork, subtle play/pause scale transition, sculpted borderless transport, and a rich native-feel mobile layout (`env(safe-area-inset-*)`, full action bar, and social links).
 - **Compact Embed Widget (`/play/{station}/embed` or `?embed=1`)** — sleek horizontal borderless card ready for `<iframe>` embeds on websites, portals, and sidebars.
 - **Built-in Admin Customizer Studio (`/play-admin`)** — matte obsidian split-pane studio protected by AzuraCast authentication (`administer settings` permission), featuring curated accent color swatches (plus synced hex/color picker), segmented `Dark / Light / Auto` theme control, drag-and-drop logo zone, and a floating **device-framed Live Preview** (`Desktop` / `Mobile` / `Embed`) with instant same-origin sync and one-click embed snippet copying.
 - **Logo Upload & Branding** — instant auto-upload logo dropzone (`PNG`, `JPG`, `WEBP`, `SVG`, max 2 MB — drop or pick a file and it uploads immediately with live preview) or link an external logo URL, set taglines, accent color, theme, toggles, social links (`Instagram`, `TikTok`, `WhatsApp`, `YouTube`, `X`, `Website`), and custom footer text.
-- **Ambient Audio Aura & Luminous Play Halo** — Apple Intelligence / Gemini Live-inspired reactive lighting behind the hero artwork, embed cover, and Play/Pause button, dynamically colored from the live album art via offscreen sampling. Uses Web Audio `AnalyserNode` for bass/energy response, falls back smoothly to an organic multi-sine breathing glow when CORS restricts Web Audio, and honors `prefers-reduced-motion`.
+- **4-Color Fluid Gemini Horizon Wave & Luminous Play Halo** — 60fps `<canvas>` fluid light curtains in electric cyan, sapphire, violet, and your station's accent color driven by real 3-band Web Audio `AnalyserNode` FFT (zero vertical equalizer bars), paired with a luminous Play/Pause halo and hero ambient glow. Falls back smoothly to an organic multi-sine breathing glow when CORS restricts Web Audio, and honors `prefers-reduced-motion`.
+- **Full Per-Station Installable PWA** — turn any station into a standalone installable web app with dynamic `/play/{station}/manifest.webmanifest`, scoped `/play/{station}/sw.js` (`Service-Worker-Allowed`), auto-generated or custom PHP `gd`-resized `/icon-192.png` and `/icon-512.png` icons, an iOS Add to Home Screen guide dialog, and per-station PWA settings in `/play-admin` (enable toggle, custom app name/short name, theme/background colors, and instant auto-upload PWA icon dropzone).
 - **Sleep Timer with Fade-Out** — preset durations (`15`, `30`, `45`, `60` minutes) with live countdown and smooth volume fade-out before pausing.
 - **Recently Played History** — quiet tonal shelf displaying recent tracks with square HD thumbnails, artist/title, and tabular relative timestamps.
 - **Media Session API** — rich track metadata and play/pause controls on mobile lock screens, Bluetooth headsets, and CarPlay.
@@ -30,6 +31,10 @@ A zero-dependency, open-source plugin for **AzuraCast 0.24.x** that adds a borde
 | :--- | :--- | :--- |
 | `/play/{station}` | Public | Full modern public player page (accepts station shortcode or ID) |
 | `/play/{station}/embed` | Public | Compact embeddable widget (also available via `/play/{station}?embed=1`) |
+| `/play/{station}/manifest.webmanifest` | Public | Dynamic per-station PWA web app manifest (`404` when PWA is disabled) |
+| `/play/{station}/sw.js` | Public | Scoped per-station service worker (`Service-Worker-Allowed: /play/{station}`) |
+| `/play/{station}/icon-192.png` | Public | Station PWA icon `192×192` PNG (custom `gd`-resized or auto-generated) |
+| `/play/{station}/icon-512.png` | Public | Station PWA icon `512×512` PNG (custom `gd`-resized or auto-generated) |
 | `/play-assets/{file}` | Public | Allowlisted plugin CSS/JS static assets |
 | `/play-uploads/logos/{file}` | Public | Uploaded station logo files (validated & sandboxed) |
 | `/play-admin` | Authenticated | Admin Customizer Studio (`administer settings` permission) |
@@ -77,7 +82,7 @@ Because the plugin directory is mounted **read-only (`:ro`)**, all customized st
 
 | Environment Variable | Default | Description |
 | :--- | :--- | :--- |
-| `MODERN_PLAYER_DATA_DIR` | `/var/azuracast/storage/uploads/modern-public-player` | Persistent directory storing `stations.json` and `logos/<shortcode>.<ext>`. |
+| `MODERN_PLAYER_DATA_DIR` | `/var/azuracast/storage/uploads/modern-public-player` | Persistent directory storing `stations.json`, `logos/<shortcode>.<ext>`, and `pwa-icons/<shortcode>-{192,512}.png`. |
 
 The default path lives inside AzuraCast's persistent uploads volume, so customizations and uploaded logos survive container restarts and AzuraCast updates.
 
@@ -110,7 +115,7 @@ Once enabled, the plugin automatically hooks `App\Event\BuildView` to load `/pla
 2. Click **Modern Player** / **Player Customizer** in the AzuraCast sidebar, or navigate directly to **`/play-admin`**.
 3. In the left inspector panel:
    - Drop or pick a station logo (max 2 MB: `PNG`, `JPG`, `WEBP`, or `SVG`) in the **instant auto-upload logo dropzone** — it previews and uploads to the server immediately — or provide an external logo URL.
-   - Edit the tagline, choose a curated accent color swatch (default warm studio amber `#e8a849`) or use the synced hex/color picker, pick `Dark / Light / Auto` via the segmented control, adjust feature toggles, social links, and custom footer.
+   - Edit the tagline, choose a curated accent color swatch (default warm studio amber `#e8a849`) or use the synced hex/color picker, pick `Dark / Light / Auto` via the segmented control, adjust feature toggles, social links, custom footer, and **PWA settings** (enable toggle, app name/short name, theme/background colors, and auto-upload PWA icon resized to `192×192` & `512×512` PNGs).
    - Click **Save** to persist changes atomically to `stations.json` (or **Reset to Default** to revert).
 4. In the right stage:
    - Switch between **Desktop**, **Mobile**, and **Embed** inside the floating device-framed Live Preview (changes preview live before saving).
@@ -142,7 +147,7 @@ You can also use the query parameter form: `/play/my_station?embed=1`.
 ## Security Notes
 
 - **Authentication & Authorization:** All `/play-admin` routes require an authenticated AzuraCast session with the `administer settings` permission.
-- **CSRF Protection:** Every state-changing POST endpoint (`save`, `logo`, `logo/delete`, `reset`) strictly validates the AzuraCast CSRF token.
+- **CSRF Protection:** Every state-changing POST endpoint (`save`, `logo`, `logo/delete`, `pwa-icon`, `pwa-icon/delete`, `reset`) strictly validates the AzuraCast CSRF token.
 - **Strict Input Validation:** Hex accent colors, theme enums, URL schemes (`http`, `https`, or relative `/`), and social links are validated server-side.
 - **Safe Logo Uploads:** Maximum file size of 2 MB; MIME type is verified via `finfo` (not just file extension); allowed extensions are `png`, `jpg`, `jpeg`, `webp`, and `svg`; station shortcodes are sanitized to `[a-z0-9_-]+`; old extension variants are deleted on replacement.
 - **Sandboxed SVG Delivery:** Uploaded `.svg` files are served with `Content-Security-Policy: default-src 'none'; sandbox` and `X-Content-Type-Options: nosniff`.
@@ -168,7 +173,7 @@ find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 php tests/run_tests.php
 ```
 
-### Upgrading from v1.x / v2.0.x to v2.1.0
+### Upgrading from v1.x / v2.x to v2.3.0
 
 No `docker-compose.override.yml` changes are required. Pull the latest release and reload PHP-FPM inside the container:
 
@@ -185,7 +190,7 @@ docker compose exec web supervisorctl restart php-fpm
 
 - **AzuraCast:** `0.24.x`
 - **PHP:** `>= 8.3` (tested on PHP `8.3` and `8.4` in CI)
-- **Extensions:** `json`, `fileinfo` (standard in AzuraCast)
+- **Extensions:** `json`, `fileinfo`, `gd` (standard in AzuraCast)
 
 ---
 

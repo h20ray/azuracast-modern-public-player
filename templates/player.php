@@ -98,6 +98,12 @@ $assetVer = static function (string $file): string {
     return $mtime !== false ? ('?v=' . $mtime) : '';
 };
 $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' : 'light dark');
+$pwaEnabled = (bool) ($station['pwa_enabled'] ?? $branding['pwa_enabled'] ?? true);
+$pwaName = trim((string) ($branding['pwa_name'] ?? '')) ?: $stationName;
+$pwaThemeRaw = (string) ($branding['pwa_theme_color'] ?? '#0b0c10');
+$pwaThemeColor = preg_match('/^#[0-9a-fA-F]{6}$/', $pwaThemeRaw) === 1 ? strtolower($pwaThemeRaw) : '#0b0c10';
+$pwaManifestUrl = $safeUrl($station['pwa_manifest_url'] ?? '');
+$pwaIcon192 = $safeUrl($station['pwa_icon_192_url'] ?? '') ?: $logoUrl;
 $faviconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111114"/><text x="32" y="40" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="24" font-weight="700" fill="#f4f3ef">' . htmlspecialchars($initials, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</text><circle cx="49" cy="15" r="5" fill="' . $accentColor . '"/></svg>';
 $faviconDataUri = 'data:image/svg+xml,' . rawurlencode($faviconSvg);
 ?>
@@ -107,8 +113,18 @@ $faviconDataUri = 'data:image/svg+xml,' . rawurlencode($faviconSvg);
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="<?= $e($themeMetaContent) ?>">
-  <meta name="theme-color" content="<?= $e($accentColor) ?>">
-<?php if ($logoUrl !== ''): ?>
+  <meta name="theme-color" content="<?= $e($pwaEnabled ? $pwaThemeColor : $accentColor) ?>">
+<?php if ($pwaEnabled && $pwaManifestUrl !== ''): ?>
+  <link rel="manifest" href="<?= $e($pwaManifestUrl) ?>">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="<?= $e($pwaName) ?>">
+<?php endif; ?>
+<?php if ($pwaEnabled && $pwaIcon192 !== ''): ?>
+  <link rel="icon" href="<?= $e($pwaIcon192) ?>">
+  <link rel="apple-touch-icon" href="<?= $e($pwaIcon192) ?>">
+<?php elseif ($logoUrl !== ''): ?>
   <link rel="icon" href="<?= $e($logoUrl) ?>">
   <link rel="apple-touch-icon" href="<?= $e($logoUrl) ?>">
 <?php else: ?>
@@ -181,6 +197,12 @@ $faviconDataUri = 'data:image/svg+xml,' . rawurlencode($faviconSvg);
           <span class="listener-label">listening</span>
         </span>
 
+<?php if ($pwaEnabled): ?>
+        <button type="button" class="action-pill mobile-install-pill" id="install-app-btn" hidden aria-label="Install app">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Install App</span>
+        </button>
+<?php endif; ?>
         <button type="button" class="tonal-icon-btn" id="open-share-btn" aria-label="Share and embed player" title="Share &amp; Embed">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0-12L7.5 7.5M12 3l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -306,15 +328,10 @@ $faviconDataUri = 'data:image/svg+xml,' . rawurlencode($faviconSvg);
 
         <p class="playback-feedback" id="playback-feedback" role="status" aria-live="polite"></p>
 
-        <!-- Unboxed Recently Played Shelf w/ Gemini Live Horizon Seam Aura -->
+        <!-- Unboxed Recently Played Shelf w/ 4-Color Fluid Gemini Horizon Wave -->
         <aside class="history-shelf" id="history-panel" aria-labelledby="history-heading"<?= $showHistory ? '' : ' hidden' ?>>
           <div class="horizon-aura" aria-hidden="true">
-            <div class="horizon-bloom">
-              <span class="horizon-lobe horizon-lobe-1"></span>
-              <span class="horizon-lobe horizon-lobe-2"></span>
-              <span class="horizon-lobe horizon-lobe-3"></span>
-              <span class="horizon-bloom-core"></span>
-            </div>
+            <canvas class="horizon-canvas" id="horizon-canvas" width="560" height="84"></canvas>
             <div class="horizon-seam"></div>
           </div>
           <div class="shelf-head">
@@ -414,6 +431,28 @@ $faviconDataUri = 'data:image/svg+xml,' . rawurlencode($faviconSvg);
 <?php endif; ?>
 
     <p class="copy-feedback" id="share-copy-feedback" role="status" aria-live="polite"></p>
+  </dialog>
+
+  <!-- iOS Safari Install Instructions Dialog -->
+  <dialog id="ios-install-dialog" class="modal-sheet" closedby="any" aria-labelledby="ios-install-title">
+    <div class="dialog-header">
+      <h1 id="ios-install-title" class="dialog-title">Install <?= $e($pwaName) ?></h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="tonal-icon-btn is-compact" aria-label="Close install instructions">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+        </button>
+      </form>
+    </div>
+    <p class="dialog-copy">Add this station to your Home Screen for one-tap full-screen listening.</p>
+    <ol class="ios-steps">
+      <li>Tap the <strong>Share</strong> icon in Safari&rsquo;s toolbar.</li>
+      <li>Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
+    </ol>
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" value="done" class="sheet-btn-primary" autofocus>Got it</button>
+      </form>
+    </div>
   </dialog>
 
   <div class="visually-hidden" id="sr-announcer" role="status" aria-live="polite" aria-atomic="true"></div>

@@ -86,6 +86,17 @@ $socialFields = [
 $saveUrl = $safeUrl($urls['save'] ?? '#');
 $uploadLogoUrl = $safeUrl($urls['upload_logo'] ?? '#');
 $deleteLogoUrl = $safeUrl($urls['delete_logo'] ?? '#');
+$uploadPwaIconUrl = $safeUrl($urls['upload_pwa_icon'] ?? '#');
+$deletePwaIconUrl = $safeUrl($urls['delete_pwa_icon'] ?? '#');
+$pwaEnabled = (bool) ($branding['pwa_enabled'] ?? true);
+$pwaName = (string) ($branding['pwa_name'] ?? '');
+$pwaShortName = (string) ($branding['pwa_short_name'] ?? '');
+$rawPwaTheme = (string) ($branding['pwa_theme_color'] ?? '#0b0c10');
+$pwaThemeColor = preg_match('/^#[0-9a-fA-F]{6}$/', $rawPwaTheme) === 1 ? strtolower($rawPwaTheme) : '#0b0c10';
+$rawPwaBg = (string) ($branding['pwa_bg_color'] ?? '#0b0c10');
+$pwaBgColor = preg_match('/^#[0-9a-fA-F]{6}$/', $rawPwaBg) === 1 ? strtolower($rawPwaBg) : '#0b0c10';
+$pwaIconFile = (string) ($branding['pwa_icon_file'] ?? '');
+$pwaIconUrl = $safeUrl($urls['pwa_icon_192'] ?? ($branding['pwa_icon_url'] ?? ''));
 $resetUrl = $safeUrl($urls['reset'] ?? '#');
 $playerUrl = $safeUrl($urls['player'] ?? '#');
 $playerPreviewUrl = $playerUrl === '#'
@@ -226,6 +237,53 @@ if ($initials === '') {
               <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
               <span class="file-name"><?= $e($logoFile) ?></span>
               <button type="submit" class="link-danger">Remove logo</button>
+            </form>
+<?php endif; ?>
+          </div>
+        </div>
+      </section>
+
+      <!-- Installable App (PWA) Icon Upload -->
+      <section class="inspector-section" aria-labelledby="sec-pwa-icon">
+        <div class="section-head">
+          <h2 id="sec-pwa-icon" class="section-label">App Icon (PWA)</h2>
+          <span class="section-meta">Square PNG, JPG, WebP, SVG · 2 MB</span>
+        </div>
+
+        <div class="logo-dropzone" id="pwa-icon-dropzone">
+          <div class="logo-thumb pwa-icon-thumb">
+<?php if ($pwaIconUrl !== ''): ?>
+            <img src="<?= $e($pwaIconUrl) ?>" alt="App icon preview" class="logo-thumb-img" id="pwa-icon-preview-img" width="56" height="56">
+            <span class="logo-monogram" id="pwa-icon-monogram" hidden aria-hidden="true"><?= $e($initials) ?></span>
+<?php else: ?>
+            <img src="" alt="" class="logo-thumb-img" id="pwa-icon-preview-img" width="56" height="56" hidden>
+            <span class="logo-monogram" id="pwa-icon-monogram" aria-hidden="true"><?= $e($initials) ?></span>
+<?php endif; ?>
+          </div>
+
+          <div class="logo-controls">
+            <form method="post" action="<?= $e($uploadPwaIconUrl) ?>" enctype="multipart/form-data" class="upload-form" id="pwa-icon-upload-form">
+              <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+              <input
+                type="file"
+                id="pwa-icon-input"
+                name="pwa_icon"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                class="visually-hidden"
+              >
+              <span class="dropzone-caption" id="pwa-icon-file-name">Drop or browse — auto-resizes to 192 &amp; 512px</span>
+              <div class="upload-actions">
+                <label for="pwa-icon-input" class="btn-tonal browse-btn">Browse…</label>
+                <button type="submit" class="btn-tonal is-primary-tonal" id="pwa-icon-upload-submit">Upload</button>
+              </div>
+              <p class="field-error" id="pwa-icon-error" role="alert" hidden></p>
+            </form>
+
+<?php if ($pwaIconFile !== ''): ?>
+            <form method="post" action="<?= $e($deletePwaIconUrl) ?>" class="remove-logo-form">
+              <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+              <span class="file-name"><?= $e($pwaIconFile) ?></span>
+              <button type="submit" class="link-danger">Remove icon</button>
             </form>
 <?php endif; ?>
           </div>
@@ -396,6 +454,46 @@ if ($initials === '') {
               >
             </div>
 <?php endforeach; ?>
+          </div>
+        </section>
+
+        <!-- Installable App (PWA) Settings -->
+        <section class="inspector-section" aria-labelledby="sec-pwa">
+          <h2 id="sec-pwa" class="section-label">App / PWA</h2>
+          <label class="switch-row" for="toggle-pwa">
+            <span class="switch-text">
+              <strong>Enable Installable App (PWA)</strong>
+              <small>Home Screen manifest &amp; offline shell</small>
+            </span>
+            <input type="checkbox" id="toggle-pwa" name="pwa_enabled" value="1" role="switch" class="studio-switch"<?= $pwaEnabled ? ' checked' : '' ?>>
+          </label>
+
+          <div class="pwa-grid-2">
+            <div class="field">
+              <label for="field-pwa-name" class="field-label">App Name</label>
+              <input type="text" id="field-pwa-name" name="pwa_name" class="input-tonal" maxlength="60" value="<?= $e($pwaName) ?>" placeholder="<?= $e($selectedName) ?>">
+            </div>
+            <div class="field">
+              <label for="field-pwa-short" class="field-label">Short Name <span class="opt-hint">≤12 chars</span></label>
+              <input type="text" id="field-pwa-short" name="pwa_short_name" class="input-tonal" maxlength="12" value="<?= $e($pwaShortName) ?>" placeholder="<?= $e(substr($selectedName, 0, 12)) ?>">
+            </div>
+          </div>
+
+          <div class="pwa-grid-2">
+            <div class="field">
+              <label for="field-pwa-theme-hex" class="field-label">Theme Color</label>
+              <div class="hex-combo is-inline">
+                <input type="color" id="field-pwa-theme-picker" value="<?= $e($pwaThemeColor) ?>" class="color-well" aria-label="Pick PWA theme color">
+                <input type="text" id="field-pwa-theme-hex" name="pwa_theme_color" class="input-tonal mono-sm hex-field" value="<?= $e($pwaThemeColor) ?>" pattern="^#[0-9a-fA-F]{6}$" maxlength="7">
+              </div>
+            </div>
+            <div class="field">
+              <label for="field-pwa-bg-hex" class="field-label">Splash Background</label>
+              <div class="hex-combo is-inline">
+                <input type="color" id="field-pwa-bg-picker" value="<?= $e($pwaBgColor) ?>" class="color-well" aria-label="Pick PWA splash background color">
+                <input type="text" id="field-pwa-bg-hex" name="pwa_bg_color" class="input-tonal mono-sm hex-field" value="<?= $e($pwaBgColor) ?>" pattern="^#[0-9a-fA-F]{6}$" maxlength="7">
+              </div>
+            </div>
           </div>
         </section>
 

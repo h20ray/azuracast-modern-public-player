@@ -34,6 +34,15 @@ final class RouteRegistrar
             $group->get('', [PlayerPageAction::class, 'player'])
                 ->setName('modern_player:public');
 
+            $group->get('/manifest.webmanifest', [PwaAction::class, 'manifest'])
+                ->setName('modern_player:manifest');
+
+            $group->get('/sw.js', [PwaAction::class, 'serviceWorker'])
+                ->setName('modern_player:sw');
+
+            $group->get('/icon-{size:192|512}.png', [PwaAction::class, 'icon'])
+                ->setName('modern_player:icon');
+
             $group->get('/embed', [PlayerPageAction::class, 'embed'])
                 ->setName('modern_player:embed');
         })
@@ -58,6 +67,12 @@ final class RouteRegistrar
 
             $group->post('/{station_id}/logo/delete', [AdminCustomizerAction::class, 'deleteLogo'])
                 ->setName('modern_player:admin:logo_delete');
+
+            $group->post('/{station_id}/pwa-icon', [AdminCustomizerAction::class, 'uploadPwaIcon'])
+                ->setName('modern_player:admin:pwa_icon');
+
+            $group->post('/{station_id}/pwa-icon/delete', [AdminCustomizerAction::class, 'deletePwaIcon'])
+                ->setName('modern_player:admin:pwa_icon_delete');
 
             $group->post('/{station_id}/reset', [AdminCustomizerAction::class, 'reset'])
                 ->setName('modern_player:admin:reset');

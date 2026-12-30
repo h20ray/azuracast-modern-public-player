@@ -103,6 +103,11 @@ final class AdminCustomizerAction
                 'show_sleep_timer' => $this->toBool($data['show_sleep_timer'] ?? false),
                 'custom_footer' => (string)($data['custom_footer'] ?? ''),
                 'socials' => $this->extractSocials($data),
+                'pwa_enabled' => $this->toBool($data['pwa_enabled'] ?? false),
+                'pwa_name' => (string)($data['pwa_name'] ?? ''),
+                'pwa_short_name' => (string)($data['pwa_short_name'] ?? ''),
+                'pwa_theme_color' => (string)($data['pwa_theme_color'] ?? BrandingStore::DEFAULT_PWA_COLOR),
+                'pwa_bg_color' => (string)($data['pwa_bg_color'] ?? BrandingStore::DEFAULT_PWA_COLOR),
             ];
 
             if (array_key_exists('logo_url', $data)) {
@@ -183,6 +188,77 @@ final class AdminCustomizerAction
             $this->setFlash($request, 'success', 'Uploaded logo removed.');
         } catch (Throwable $e) {
             $this->setFlash($request, 'error', 'Failed to remove logo: ' . $e->getMessage());
+        }
+
+        return $this->redirectToStation($response, $shortName);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    public function uploadPwaIcon(
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+        array $params = []
+    ): ResponseInterface {
+        $station_id = is_string($params['station_id'] ?? null) ? $params['station_id'] : '';
+        $stationObj = $this->stationRepo->findByIdentifier($station_id);
+        if ($stationObj === null) {
+            return $this->plainError($response, 404, 'Station not found.');
+        }
+
+        if (!$this->verifyCsrf($request)) {
+            return $this->plainError($response, 403, 'Invalid or missing CSRF token.');
+        }
+
+        $shortName = (string)$stationObj->short_name;
+        $files = $request->getUploadedFiles();
+        $iconFile = $files['pwa_icon'] ?? null;
+
+        if (!$iconFile instanceof UploadedFileInterface) {
+            $this->setFlash($request, 'error', 'Please select an app icon image to upload.');
+            return $this->redirectToStation($response, $shortName);
+        }
+
+        try {
+            $result = $this->store->saveUploadedPwaIcon($shortName, $iconFile);
+            $msg = $result['rasterized']
+                ? 'App icon uploaded and resized to 192×192 and 512×512 PNG.'
+                : 'SVG app icon uploaded. PNG icon routes continue serving the generated monogram badge.';
+            $this->setFlash($request, 'success', $msg);
+        } catch (InvalidArgumentException $e) {
+            $this->setFlash($request, 'error', $e->getMessage());
+        } catch (Throwable $e) {
+            $this->setFlash($request, 'error', 'Failed to upload app icon: ' . $e->getMessage());
+        }
+
+        return $this->redirectToStation($response, $shortName);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    public function deletePwaIcon(
+        ServerRequestInterface $request,
+        ResponseInterface $response,
+        array $params = []
+    ): ResponseInterface {
+        $station_id = is_string($params['station_id'] ?? null) ? $params['station_id'] : '';
+        $stationObj = $this->stationRepo->findByIdentifier($station_id);
+        if ($stationObj === null) {
+            return $this->plainError($response, 404, 'Station not found.');
+        }
+
+        if (!$this->verifyCsrf($request)) {
+            return $this->plainError($response, 403, 'Invalid or missing CSRF token.');
+        }
+
+        $shortName = (string)$stationObj->short_name;
+        try {
+            $this->store->deletePwaIcon($shortName);
+            $this->setFlash($request, 'success', 'Custom app icon removed.');
+        } catch (Throwable $e) {
+            $this->setFlash($request, 'error', 'Failed to remove app icon: ' . $e->getMessage());
         }
 
         return $this->redirectToStation($response, $shortName);
@@ -272,14 +348,21 @@ final class AdminCustomizerAction
 
         $encodedShort = rawurlencode($shortName);
         $embedUrl = $baseUrl . '/play/' . $encodedShort . '/embed';
+        $pwaVersion = $this->store->getPwaIconVersion($shortName);
+        $pwaVersionQuery = $pwaVersion > 0 ? '?v=' . $pwaVersion : '';
 
         $urls = [
             'save' => '/play-admin/' . $encodedShort . '/save',
             'upload_logo' => '/play-admin/' . $encodedShort . '/logo',
             'delete_logo' => '/play-admin/' . $encodedShort . '/logo/delete',
+            'upload_pwa_icon' => '/play-admin/' . $encodedShort . '/pwa-icon',
+            'delete_pwa_icon' => '/play-admin/' . $encodedShort . '/pwa-icon/delete',
             'reset' => '/play-admin/' . $encodedShort . '/reset',
             'player' => '/play/' . $encodedShort,
             'embed' => '/play/' . $encodedShort . '/embed',
+            'manifest' => '/play/' . $encodedShort . '/manifest.webmanifest',
+            'pwa_icon_192' => '/play/' . $encodedShort . '/icon-192.png' . $pwaVersionQuery,
+            'pwa_icon_512' => '/play/' . $encodedShort . '/icon-512.png' . $pwaVersionQuery,
             'dashboard' => '/admin',
             'switch_base' => '/play-admin/',
         ];

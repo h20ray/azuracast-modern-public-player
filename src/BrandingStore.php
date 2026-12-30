@@ -18,6 +18,15 @@ final class BrandingStore
 
     public const string DEFAULT_THEME = 'dark';
 
+    public const string DEFAULT_PWA_COLOR = '#0b0c10';
+
+    public const int MIN_PWA_ICON_PX = 64;
+
+    public const int MAX_PWA_ICON_PX = 4096;
+
+    /** @var list<int> */
+    public const array PWA_ICON_SIZES = [192, 512];
+
     public const int MAX_LOGO_BYTES = 2097152; // 2 MiB
 
     public const string LOGO_URL_PREFIX = '/play-uploads/logos/';
@@ -73,6 +82,11 @@ final class BrandingStore
     public function getLogosDir(): string
     {
         return $this->dataDir . DIRECTORY_SEPARATOR . 'logos';
+    }
+
+    public function getPwaIconsDir(): string
+    {
+        return $this->dataDir . DIRECTORY_SEPARATOR . 'pwa-icons';
     }
 
     public static function sanitizeShortName(string $shortName): string
@@ -256,6 +270,17 @@ final class BrandingStore
             }
         }
 
+        // PWA icon metadata: sanitize filename and expose a default icon route when no custom URL is saved.
+        if ($defaults['pwa_icon_file'] !== '') {
+            $pwaFile = basename((string)$defaults['pwa_icon_file']);
+            $defaults['pwa_icon_file'] = self::isAllowedPwaIconFilename($pwaFile) ? $pwaFile : '';
+        }
+        if ($defaults['pwa_icon_url'] === '' || !self::isValidUrl((string)$defaults['pwa_icon_url'], true)) {
+            $defaults['pwa_icon_url'] = $safeShort !== ''
+                ? '/play/' . rawurlencode($safeShort) . '/icon-192.png'
+                : '';
+        }
+
         // Never leak unsafe URLs to templates.
         if ($defaults['logo_url'] !== '' && !self::isValidUrl($defaults['logo_url'], true)) {
             $defaults['logo_url'] = '';
@@ -359,6 +384,8 @@ final class BrandingStore
             $record['socials'] = $socials;
         }
 
+        $record = $this->applyPwaFields($record, $input, true);
+
         $all[$key] = $record;
         $this->writeAll($all);
 
@@ -417,6 +444,8 @@ final class BrandingStore
             $record['socials'] = $socials;
         }
 
+        $record = $this->applyPwaFields($record, $input, false);
+
         $all['_default'] = $record;
         $this->writeAll($all);
 
@@ -434,6 +463,7 @@ final class BrandingStore
         }
 
         $this->deleteLogoVariants($key);
+        $this->deletePwaIconFiles($key);
 
         $all = $this->readAll();
         if (array_key_exists($key, $all)) {
@@ -647,6 +677,388 @@ final class BrandingStore
         return false;
     }
 
+    public static function isAllowedPwaIconFilename(string $filename): bool
+    {
+        return preg_match('/^[a-z0-9_-]+(?:-(?:192|512))?\.(?:png|svg)$/', $filename) === 1;
+    }
+
+    /**
+     * Two-letter ASCII monogram for generated icons (falls back to "FM").
+     */
+    public static function initialsFor(string $name): string
+    {
+        $initials = '';
+        foreach (preg_split('/\s+/u', trim($name)) ?: [] as $word) {
+            $letter = preg_replace('/[^A-Za-z0-9]/', '', (string)$word);
+            if (!is_string($letter) || $letter === '') {
+                continue;
+            }
+            $initials .= strtoupper($letter[0]);
+            if (strlen($initials) >= 2) {
+                break;
+            }
+        }
+
+        return $initials !== '' ? $initials : 'FM';
+    }
+
+    /**
+     * Returns the safe realpath of an uploaded PWA PNG icon, or null when missing.
+     */
+    public function getPwaIconPath(string $shortName, int $size): ?string
+    {
+        $key = self::sanitizeShortName($shortName);
+        if ($key === '' || !in_array($size, self::PWA_ICON_SIZES, true)) {
+            return null;
+        }
+
+        $baseReal = realpath($this->getPwaIconsDir());
+        $fileReal = realpath($this->getPwaIconsDir() . DIRECTORY_SEPARATOR . $key . '-' . $size . '.png');
+        if ($baseReal === false || $fileReal === false || !is_file($fileReal) || dirname($fileReal) !== $baseReal) {
+            return null;
+        }
+
+        return $fileReal;
+    }
+
+    /**
+     * Cache-busting version (file mtime) of the uploaded PWA icon, or 0 when none exists.
+     */
+    public function getPwaIconVersion(string $shortName): int
+    {
+        foreach (array_reverse(self::PWA_ICON_SIZES) as $size) {
+            $path = $this->getPwaIconPath($shortName, $size);
+            if ($path !== null) {
+                $mtime = @filemtime($path);
+                return $mtime === false ? 0 : $mtime;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Validate and store an uploaded PWA app icon (PSR-7).
+     *
+     * @return array{filename: string, url: string, mime: string, size: int, rasterized: bool}
+     */
+    public function saveUploadedPwaIcon(string $shortName, UploadedFileInterface $uploadedFile): array
+    {
+        $error = $uploadedFile->getError();
+        if ($error !== UPLOAD_ERR_OK) {
+            throw new InvalidArgumentException($this->uploadErrorMessage($error));
+        }
+
+        $size = $uploadedFile->getSize();
+        if ($size !== null && $size > self::MAX_LOGO_BYTES) {
+            throw new InvalidArgumentException('App icon exceeds the 2 MB maximum size.');
+        }
+
+        $stream = $uploadedFile->getStream();
+        if ($stream->isSeekable()) {
+            $stream->rewind();
+        }
+        $bytes = $stream->read(self::MAX_LOGO_BYTES + 1);
+        if ($bytes === '' || strlen($bytes) > self::MAX_LOGO_BYTES) {
+            throw new InvalidArgumentException(
+                $bytes === '' ? 'App icon file is empty.' : 'App icon exceeds the 2 MB maximum size.'
+            );
+        }
+
+        return $this->savePwaIconBytes($shortName, $bytes, (string)($uploadedFile->getClientFilename() ?? ''));
+    }
+
+    /**
+     * Validate raw icon bytes, then write <shortcode>-192.png and <shortcode>-512.png (raster) or
+     * <shortcode>.svg (SVG; PNG routes then keep serving the generated badge).
+     *
+     * @return array{filename: string, url: string, mime: string, size: int, rasterized: bool}
+     */
+    public function savePwaIconBytes(string $shortName, string $bytes, string $originalFilename = ''): array
+    {
+        $key = self::sanitizeShortName($shortName);
+        if ($key === '') {
+            throw new InvalidArgumentException('Invalid station short name.');
+        }
+
+        $size = strlen($bytes);
+        if ($size === 0) {
+            throw new InvalidArgumentException('App icon file is empty.');
+        }
+        if ($size > self::MAX_LOGO_BYTES) {
+            throw new InvalidArgumentException('App icon exceeds the 2 MB maximum size.');
+        }
+
+        $detected = self::detectAndValidateLogo($bytes, $originalFilename);
+        $iconsDir = $this->getPwaIconsDir();
+
+        if ($detected['ext'] === 'svg') {
+            $this->ensureDirectory($iconsDir);
+            $this->deletePwaIconFiles($key);
+            $filename = $key . '.svg';
+            $this->atomicWriteFile($iconsDir . DIRECTORY_SEPARATOR . $filename, $bytes);
+            $rasterized = false;
+        } else {
+            self::assertGdAvailable();
+            $info = @getimagesizefromstring($bytes);
+            if (!is_array($info)) {
+                throw new InvalidArgumentException('Uploaded app icon is not a readable image.');
+            }
+            $width = (int)$info[0];
+            $height = (int)$info[1];
+            if (min($width, $height) < self::MIN_PWA_ICON_PX) {
+                throw new InvalidArgumentException(
+                    sprintf('App icon must be at least %1$dx%1$d pixels.', self::MIN_PWA_ICON_PX)
+                );
+            }
+            if (max($width, $height) > self::MAX_PWA_ICON_PX) {
+                throw new InvalidArgumentException(
+                    sprintf('App icon must not exceed %1$dx%1$d pixels.', self::MAX_PWA_ICON_PX)
+                );
+            }
+
+            // Render both sizes before touching disk so a failure never leaves a half-written set.
+            $rendered = [];
+            foreach (self::PWA_ICON_SIZES as $px) {
+                $rendered[$px] = self::resizeSquarePng($bytes, $px);
+            }
+
+            $this->ensureDirectory($iconsDir);
+            $this->deletePwaIconFiles($key);
+            foreach ($rendered as $px => $png) {
+                $this->atomicWriteFile($iconsDir . DIRECTORY_SEPARATOR . $key . '-' . $px . '.png', $png);
+            }
+            $filename = $key . '-512.png';
+            $rasterized = true;
+        }
+
+        $this->saveForStation($key, ['pwa_icon_file' => $filename]);
+
+        return [
+            'filename' => $filename,
+            'url' => '/play/' . rawurlencode($key) . '/icon-192.png',
+            'mime' => $detected['mime'],
+            'size' => $size,
+            'rasterized' => $rasterized,
+        ];
+    }
+
+    /**
+     * Delete uploaded PWA icon files and clear pwa_icon_file / pwa_icon_url.
+     */
+    public function deletePwaIcon(string $shortName): void
+    {
+        $key = self::sanitizeShortName($shortName);
+        if ($key === '') {
+            throw new InvalidArgumentException('Invalid station short name.');
+        }
+
+        $this->deletePwaIconFiles($key);
+
+        $all = $this->readAll();
+        if (isset($all[$key]) && is_array($all[$key])) {
+            $changed = false;
+            foreach (['pwa_icon_file', 'pwa_icon_url'] as $field) {
+                if (($all[$key][$field] ?? '') !== '') {
+                    $all[$key][$field] = '';
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $this->writeAll($all);
+            }
+        }
+    }
+
+    /**
+     * Render a deterministic obsidian badge (accent glow + monogram) as PNG bytes.
+     */
+    public static function generateDefaultIconPng(string $initials, string $accentHex, int $size): string
+    {
+        self::assertGdAvailable();
+        $size = max(16, min(1024, $size));
+        $accent = self::normalizeHexColor($accentHex);
+        $ar = (int)hexdec(substr($accent, 1, 2));
+        $ag = (int)hexdec(substr($accent, 3, 2));
+        $ab = (int)hexdec(substr($accent, 5, 2));
+
+        $img = imagecreatetruecolor($size, $size);
+        imagealphablending($img, true);
+        imagesavealpha($img, true);
+        imagefilledrectangle($img, 0, 0, $size, $size, (int)imagecolorallocate($img, 12, 13, 16));
+
+        // Soft accent glow: stacked translucent discs, densest near the centre.
+        $cx = intdiv($size, 2);
+        $cy = (int)round($size * 0.46);
+        $steps = 28;
+        $glow = (int)imagecolorallocatealpha($img, $ar, $ag, $ab, 123);
+        for ($i = 0; $i < $steps; $i++) {
+            $radius = (int)round($size * 0.5 * (1 - $i / $steps));
+            if ($radius > 0) {
+                imagefilledellipse($img, $cx, $cy, $radius * 2, $radius * 2, $glow);
+            }
+        }
+
+        // Monogram: render with the built-in bitmap font, upscale nearest-neighbour, then smooth down.
+        $text = preg_replace('/[^A-Za-z0-9]/', '', strtoupper($initials));
+        $text = substr(is_string($text) && $text !== '' ? $text : 'FM', 0, 2);
+        $charW = 9;
+        $charH = 15;
+        $tw = $charW * strlen($text);
+        $mask = imagecreatetruecolor($tw, $charH);
+        imagealphablending($mask, false);
+        imagefilledrectangle($mask, 0, 0, $tw, $charH, (int)imagecolorallocatealpha($mask, 0, 0, 0, 127));
+        imagesavealpha($mask, true);
+        imagestring($mask, 5, 0, 0, $text, (int)imagecolorallocate($mask, 244, 244, 246));
+
+        $targetH = max(8, (int)round($size * 0.30));
+        $targetW = (int)round($tw * $targetH / $charH);
+        $k = max(1, (int)ceil($targetH / $charH));
+        $big = imagecreatetruecolor($tw * $k, $charH * $k);
+        imagealphablending($big, false);
+        imagesavealpha($big, true);
+        imagefilledrectangle($big, 0, 0, $tw * $k, $charH * $k, (int)imagecolorallocatealpha($big, 0, 0, 0, 127));
+        imagecopyresized($big, $mask, 0, 0, 0, 0, $tw * $k, $charH * $k, $tw, $charH);
+
+        $dx = intdiv($size - $targetW, 2);
+        $dy = (int)round($size * 0.46 - $targetH / 2);
+        imagealphablending($img, true);
+        imagecopyresampled($img, $big, $dx, $dy, 0, 0, $targetW, $targetH, $tw * $k, $charH * $k);
+
+        // Accent underline bar.
+        $barW = (int)round($size * 0.16);
+        $barH = max(2, (int)round($size * 0.026));
+        $barX = intdiv($size - $barW, 2);
+        $barY = $dy + $targetH + (int)round($size * 0.05);
+        imagefilledrectangle(
+            $img,
+            $barX,
+            $barY,
+            $barX + $barW,
+            $barY + $barH,
+            (int)imagecolorallocate($img, $ar, $ag, $ab)
+        );
+
+        return self::encodePng($img);
+    }
+
+    private static function assertGdAvailable(): void
+    {
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) {
+            throw new RuntimeException('PHP gd extension is required to process PWA icons.');
+        }
+    }
+
+    private static function encodePng(\GdImage $image): string
+    {
+        ob_start();
+        $ok = imagepng($image, null, 6);
+        $data = ob_get_clean();
+        if (!$ok || !is_string($data) || $data === '') {
+            throw new RuntimeException('Failed to encode PNG image.');
+        }
+
+        return $data;
+    }
+
+    /**
+     * Alpha-preserving centre-crop to a square, resampled to $size x $size PNG.
+     */
+    private static function resizeSquarePng(string $bytes, int $size): string
+    {
+        $src = @imagecreatefromstring($bytes);
+        if (!$src instanceof \GdImage) {
+            throw new InvalidArgumentException('Uploaded app icon could not be decoded as an image.');
+        }
+
+        if (!imageistruecolor($src)) {
+            imagepalettetotruecolor($src);
+        }
+
+        $w = imagesx($src);
+        $h = imagesy($src);
+        $side = min($w, $h);
+        $sx = intdiv($w - $side, 2);
+        $sy = intdiv($h - $side, 2);
+
+        $dst = imagecreatetruecolor($size, $size);
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        imagefilledrectangle($dst, 0, 0, $size, $size, (int)imagecolorallocatealpha($dst, 0, 0, 0, 127));
+        imagecopyresampled($dst, $src, 0, 0, $sx, $sy, $size, $size, $side, $side);
+
+        return self::encodePng($dst);
+    }
+
+    private function deletePwaIconFiles(string $sanitizedShortName): void
+    {
+        $dir = $this->getPwaIconsDir();
+        if (!is_dir($dir)) {
+            return;
+        }
+
+        $names = [$sanitizedShortName . '.svg'];
+        foreach (self::PWA_ICON_SIZES as $px) {
+            $names[] = $sanitizedShortName . '-' . $px . '.png';
+        }
+        foreach ($names as $name) {
+            $candidate = $dir . DIRECTORY_SEPARATOR . $name;
+            if (is_file($candidate)) {
+                @unlink($candidate);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function applyPwaFields(array $record, array $input, bool $stationScope): array
+    {
+        if (array_key_exists('pwa_enabled', $input)) {
+            $record['pwa_enabled'] = (bool)$input['pwa_enabled'];
+        }
+        if (array_key_exists('pwa_name', $input)) {
+            $record['pwa_name'] = $this->sanitizeSingleLine((string)$input['pwa_name'], 45);
+        }
+        if (array_key_exists('pwa_short_name', $input)) {
+            $record['pwa_short_name'] = $this->sanitizeSingleLine((string)$input['pwa_short_name'], 12);
+        }
+
+        foreach (['pwa_theme_color', 'pwa_bg_color'] as $colorKey) {
+            if (!array_key_exists($colorKey, $input)) {
+                continue;
+            }
+            $color = trim((string)$input[$colorKey]);
+            if ($color === '') {
+                unset($record[$colorKey]);
+            } elseif (!self::isValidHexColor($color)) {
+                throw new InvalidArgumentException('App colors must be valid #RRGGBB hex values.');
+            } else {
+                $record[$colorKey] = strtolower($color);
+            }
+        }
+
+        if ($stationScope && array_key_exists('pwa_icon_file', $input)) {
+            $file = trim((string)$input['pwa_icon_file']);
+            if ($file !== '' && !self::isAllowedPwaIconFilename($file)) {
+                throw new InvalidArgumentException('Invalid app icon filename.');
+            }
+            $record['pwa_icon_file'] = $file;
+        }
+
+        if ($stationScope && array_key_exists('pwa_icon_url', $input)) {
+            $url = trim((string)$input['pwa_icon_url']);
+            if ($url !== '' && !self::isValidUrl($url, true)) {
+                throw new InvalidArgumentException('App icon URL must start with https://, http://, or /.');
+            }
+            $record['pwa_icon_url'] = $url;
+        }
+
+        return $record;
+    }
+
     private function deleteLogoVariants(string $sanitizedShortName): bool
     {
         $logosDir = $this->getLogosDir();
@@ -710,6 +1122,13 @@ final class BrandingStore
             'show_sleep_timer' => true,
             'socials' => $socials,
             'custom_footer' => '',
+            'pwa_enabled' => true,
+            'pwa_name' => '',
+            'pwa_short_name' => '',
+            'pwa_theme_color' => self::DEFAULT_PWA_COLOR,
+            'pwa_bg_color' => self::DEFAULT_PWA_COLOR,
+            'pwa_icon_file' => '',
+            'pwa_icon_url' => '',
         ];
     }
 
@@ -766,6 +1185,37 @@ final class BrandingStore
                     } elseif ($url !== '' && self::isValidUrl($url, false)) {
                         $base['socials'][$socialKey] = $url;
                     }
+                }
+            }
+        }
+
+        if (array_key_exists('pwa_enabled', $override) && is_bool($override['pwa_enabled'])) {
+            $base['pwa_enabled'] = $override['pwa_enabled'];
+        }
+
+        foreach (['pwa_name' => 45, 'pwa_short_name' => 12] as $nameKey => $maxLen) {
+            if (array_key_exists($nameKey, $override) && is_string($override[$nameKey])) {
+                $value = $this->sanitizeSingleLine($override[$nameKey], $maxLen);
+                if (!$isGlobalDefault || $value !== '') {
+                    $base[$nameKey] = $value;
+                }
+            }
+        }
+
+        foreach (['pwa_theme_color', 'pwa_bg_color'] as $colorKey) {
+            if (array_key_exists($colorKey, $override) && is_string($override[$colorKey])) {
+                $base[$colorKey] = self::normalizeHexColor($override[$colorKey], (string)$base[$colorKey]);
+            }
+        }
+
+        if (!$isGlobalDefault) {
+            if (array_key_exists('pwa_icon_file', $override) && is_string($override['pwa_icon_file'])) {
+                $base['pwa_icon_file'] = trim($override['pwa_icon_file']);
+            }
+            if (array_key_exists('pwa_icon_url', $override) && is_string($override['pwa_icon_url'])) {
+                $iconUrl = trim($override['pwa_icon_url']);
+                if ($iconUrl === '' || self::isValidUrl($iconUrl, true)) {
+                    $base['pwa_icon_url'] = $iconUrl;
                 }
             }
         }

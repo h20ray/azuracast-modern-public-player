@@ -482,8 +482,7 @@ html[data-mode="full"] body {
 :root[data-aura="off"] .artwork-aura,
 :root[data-aura="off"] .play-halo-wrap::before,
 :root[data-aura="off"] .play-halo-wrap::after,
-:root[data-aura="off"] .horizon-bloom,
-:root[data-aura="off"] .horizon-seam::after {
+:root[data-aura="off"] .horizon-canvas {
   opacity: 0 !important;
   visibility: hidden;
 }
@@ -969,15 +968,55 @@ body[data-playing="true"] .play-halo-wrap::after {
   display: none;
 }
 
-/* ── Gemini Live Horizon Seam Aura + Unboxed Recently Played Shelf ─────────── */
+/* Install App pill (mobile & PWA-capable desktop browsers) */
+.action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-tonal);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, transform 0.12s ease;
+}
 
-.history-shelf {
-  position: relative;
-  margin-top: 26px;
+.action-pill:hover {
+  background: var(--surface-hover);
+}
+
+.action-pill svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.ios-steps {
+  margin: 0;
+  padding-left: 20px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 540px;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+/* ── 4-Color Fluid Gemini Live Horizon Wave (<canvas>) ─────────────────────── */
+
+.history-shelf {
+  position: relative;
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
 }
 
 .horizon-aura {
@@ -998,6 +1037,21 @@ body[data-playing="true"] .play-halo-wrap::after {
   z-index: 3;
 }
 
+.horizon-canvas {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 84px;
+  display: block;
+  pointer-events: none;
+}
+
+.horizon-aura.is-embed .horizon-canvas {
+  height: 56px;
+}
+
 .horizon-seam {
   position: absolute;
   left: 0;
@@ -1007,190 +1061,8 @@ body[data-playing="true"] .play-halo-wrap::after {
   background: var(--hairline);
 }
 
-.horizon-seam::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1.5px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--aura-c1) 20%,
-    var(--aura-c2) 50%,
-    var(--aura-c3) 80%,
-    transparent 100%
-  );
-  box-shadow:
-    0 0 12px color-mix(in srgb, var(--aura-c2) 65%, transparent),
-    0 0 24px color-mix(in srgb, var(--aura-c1) 45%, transparent);
-  opacity: 0.2;
-  transform-origin: center;
-  transform: scaleX(0.65);
-  transition: opacity 0.6s ease, transform 0.6s ease;
-}
-
-body[data-playing="true"] .horizon-seam::after {
-  opacity: calc(0.62 + var(--aura-energy) * 0.38);
-  transform: scaleX(calc(0.84 + var(--aura-energy) * 0.16));
-}
-
 .horizon-aura.is-embed .horizon-seam {
   background: transparent;
-}
-
-/* Clip ONLY at the bottom edge (flush against the seam); infinite soft space upward */
-.horizon-bloom {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 84px;
-  clip-path: inset(-120px -60px 0 -60px);
-  pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: 0.1;
-  transition: opacity 0.65s ease;
-}
-
-.horizon-aura.is-embed .horizon-seam::after {
-  height: 2px;
-}
-
-body[data-playing="true"] .horizon-aura.is-embed .horizon-seam::after {
-  opacity: calc(0.84 + var(--aura-energy) * 0.16);
-}
-
-.horizon-aura.is-embed .horizon-bloom {
-  height: 56px;
-}
-
-body[data-playing="true"] .horizon-bloom {
-  opacity: calc(0.76 + var(--aura-energy) * 0.24);
-}
-
-:root[data-theme="light"] .horizon-bloom {
-  mix-blend-mode: normal;
-  filter: saturate(1.65);
-}
-
-:root[data-theme="light"] body[data-playing="true"] .horizon-bloom {
-  opacity: calc(0.4 + var(--aura-energy) * 0.32);
-}
-
-:root[data-theme="light"] .horizon-seam::after {
-  filter: saturate(1.5);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--aura-c2) 45%, transparent);
-}
-
-@media (prefers-color-scheme: light) {
-  :root[data-theme="auto"] .horizon-bloom {
-    mix-blend-mode: normal;
-    filter: saturate(1.65);
-  }
-  :root[data-theme="auto"] body[data-playing="true"] .horizon-bloom {
-    opacity: calc(0.4 + var(--aura-energy) * 0.32);
-  }
-  :root[data-theme="auto"] .horizon-seam::after {
-    filter: saturate(1.5);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--aura-c2) 45%, transparent);
-  }
-}
-
-.horizon-lobe {
-  position: absolute;
-  bottom: -14px;
-  border-radius: 50%;
-  transform-origin: center bottom;
-  filter: blur(22px);
-  will-change: transform;
-}
-
-.horizon-lobe-1 {
-  left: 6%;
-  width: 44%;
-  height: 52px;
-  background: radial-gradient(ellipse at center, var(--aura-c1) 0%, transparent 72%);
-  transform: scaleY(calc(0.45 + var(--aura-bass) * 0.75)) scaleX(calc(0.84 + var(--aura-energy) * 0.24));
-  animation: horizon-sway-1 14s ease-in-out infinite alternate;
-}
-
-.horizon-lobe-2 {
-  left: 28%;
-  width: 48%;
-  height: 62px;
-  background: radial-gradient(ellipse at center, var(--aura-c2) 0%, transparent 70%);
-  transform: scaleY(calc(0.5 + var(--aura-bass) * 0.9)) scaleX(calc(0.88 + var(--aura-energy) * 0.22));
-  animation: horizon-sway-2 11s ease-in-out infinite alternate;
-}
-
-.horizon-lobe-3 {
-  right: 6%;
-  width: 40%;
-  height: 48px;
-  background: radial-gradient(ellipse at center, var(--aura-c3) 0%, transparent 72%);
-  transform: scaleY(calc(0.42 + var(--aura-bass) * 0.68)) scaleX(calc(0.82 + var(--aura-energy) * 0.26));
-  animation: horizon-sway-3 16s ease-in-out infinite alternate;
-}
-
-.horizon-bloom-core {
-  position: absolute;
-  left: 16%;
-  right: 16%;
-  bottom: -6px;
-  height: 22px;
-  border-radius: 50%;
-  background: linear-gradient(90deg, transparent, var(--aura-c1), color-mix(in srgb, var(--aura-c2) 85%, #ffffff), var(--aura-c3), transparent);
-  filter: blur(11px);
-  opacity: calc(0.42 + var(--aura-energy) * 0.45);
-  transform-origin: center bottom;
-  transform: scaleY(calc(0.65 + var(--aura-bass) * 0.7));
-}
-
-:root[data-theme="light"] .horizon-bloom-core {
-  opacity: calc(0.28 + var(--aura-energy) * 0.28);
-}
-
-.horizon-aura.is-embed .horizon-lobe {
-  bottom: -10px;
-  filter: blur(18px);
-}
-
-.horizon-aura.is-embed .horizon-lobe-1 {
-  left: 8%;
-  width: 52%;
-  height: 36px;
-}
-
-.horizon-aura.is-embed .horizon-lobe-2 {
-  left: 38%;
-  width: 52%;
-  height: 40px;
-}
-
-.horizon-aura.is-embed .horizon-bloom-core {
-  height: 16px;
-  filter: blur(9px);
-}
-
-body:not([data-playing="true"]) .horizon-lobe {
-  animation-play-state: paused;
-}
-
-@keyframes horizon-sway-1 {
-  0% { margin-left: 0%; }
-  100% { margin-left: 7%; }
-}
-
-@keyframes horizon-sway-2 {
-  0% { margin-left: -4%; }
-  100% { margin-left: 5%; }
-}
-
-@keyframes horizon-sway-3 {
-  0% { margin-right: 0%; }
-  100% { margin-right: 6%; }
 }
 
 .shelf-head {
@@ -1680,7 +1552,7 @@ body.embed-body {
 .embed-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .hero-play-btn.is-embed {
@@ -1758,120 +1630,188 @@ body.embed-body {
   }
 }
 
-@media (max-width: 520px) {
-  .stage-shell {
-    padding: 18px 18px 24px;
-    gap: 20px;
+@media (max-width: 640px) {
+  html[data-mode="full"] .stage-shell {
+    padding: max(16px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+    gap: 18px;
   }
 
-  .masthead {
+  html[data-mode="full"] .masthead {
     flex-wrap: nowrap;
-    gap: 10px;
+    gap: 8px;
+    align-items: center;
   }
 
-  .brand-cluster {
+  html[data-mode="full"] .brand-cluster {
     flex: 1 1 auto;
     min-width: 0;
     gap: 10px;
   }
 
-  .station-mark {
-    width: 34px;
-    height: 34px;
+  html[data-mode="full"] .station-mark {
+    width: 36px;
+    height: 36px;
   }
 
-  .station-tagline {
+  html[data-mode="full"] .station-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html[data-mode="full"] .station-tagline {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     max-width: 100%;
     font-size: 0.72rem;
   }
 
-  .masthead-meta {
+  html[data-mode="full"] .masthead-meta {
     flex-shrink: 0;
-    gap: 8px;
+    gap: 6px;
   }
 
-  .listener-readout,
-  .listener-label {
+  html[data-mode="full"] .listener-readout,
+  html[data-mode="full"] .listener-label {
     display: none;
   }
 
-  .artwork-column {
-    padding-top: 0;
+  html[data-mode="full"] .mobile-install-pill span {
+    display: none;
   }
 
-  .artwork-stage {
-    max-width: min(300px, 76vw);
+  html[data-mode="full"] .mobile-install-pill {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
   }
 
-  .artwork-aura {
-    inset: -30px;
+  html[data-mode="full"] .artwork-column {
+    padding-top: 2px;
   }
 
-  .artwork-pedestal {
+  html[data-mode="full"] .artwork-stage {
+    max-width: min(332px, 86vw);
+  }
+
+  html[data-mode="full"] .artwork-aura {
+    inset: -28px;
+  }
+
+  html[data-mode="full"] .artwork-pedestal {
     max-width: 100%;
-    border-radius: 18px;
+    border-radius: 20px;
   }
 
-  .eyebrow-row {
+  html[data-mode="full"] .eyebrow-row {
     flex-direction: column;
     gap: 4px;
   }
 
-  .eyebrow-album {
+  html[data-mode="full"] .eyebrow-album {
     max-width: 100%;
   }
 
-  .eyebrow-album::before {
+  html[data-mode="full"] .eyebrow-album::before {
     display: none;
   }
 
-  .hero-title {
-    font-size: clamp(1.65rem, 1.25rem + 2vw, 2.15rem);
+  html[data-mode="full"] .hero-title {
+    font-size: clamp(1.65rem, 1.2rem + 2.4vw, 2.2rem);
+    line-height: 1.08;
   }
 
-  .volume-cluster .hairline-slider {
-    display: none;
-  }
-
-  /* Intentional 2-row iOS/Apple Music mobile transport: [Sleep] [PLAY] [Mute] / [Quality] */
-  .transport-bar {
+  /* Rich Apple Music / Spotify mobile transport:
+   * Row 1: [Alarm] [PLAY 64px] [Mute]
+   * Row 2: [---- volume slider ----]
+   * Row 3: [Quality pill] */
+  html[data-mode="full"] .transport-bar {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     align-items: center;
-    gap: 16px 18px;
+    gap: 14px 20px;
   }
 
-  .transport-aux {
+  html[data-mode="full"] .transport-aux,
+  html[data-mode="full"] .volume-cluster {
     display: contents;
   }
 
-  #sleep-open-btn {
+  html[data-mode="full"] #sleep-open-btn {
     order: 1;
   }
 
-  .play-halo-wrap {
+  html[data-mode="full"] .play-halo-wrap {
     order: 2;
   }
 
-  .hero-play-btn {
-    width: 60px;
-    height: 60px;
-  }
-
-  .volume-cluster {
+  html[data-mode="full"] #mute-btn {
     order: 3;
-    padding-right: 0;
   }
 
-  .mount-cluster {
+  html[data-mode="full"] .hero-play-btn {
+    width: 64px;
+    height: 64px;
+  }
+
+  html[data-mode="full"] .volume-cluster .hairline-slider {
     order: 4;
+    flex: 0 0 min(240px, 72vw);
+    margin: 2px calc(50% - min(120px, 36vw)) 0;
+  }
+
+  html[data-mode="full"] .mount-cluster {
+    order: 5;
     flex-basis: 100%;
     display: flex;
     justify-content: center;
   }
 
-  .sleep-options {
+  html[data-mode="full"] .history-shelf {
+    margin-top: 26px;
+  }
+
+  html[data-mode="full"] .horizon-canvas {
+    height: 68px;
+  }
+
+  html[data-mode="full"] .history-list {
+    max-height: none;
+    overflow: visible;
+    gap: 6px;
+  }
+
+  html[data-mode="full"] .history-list.has-more {
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding-bottom: 0;
+  }
+
+  html[data-mode="full"] .history-item {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    padding: 8px 10px;
+    margin-inline: 0;
+    background: var(--surface-tonal);
+    border-radius: 12px;
+  }
+
+  html[data-mode="full"] .history-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+  }
+
+  html[data-mode="full"] .stage-footer {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding-top: 8px;
+  }
+
+  html[data-mode="full"] .sleep-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

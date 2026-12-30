@@ -611,6 +611,7 @@ namespace {
     use Plugin\ModernPublicPlayer\AssetAction;
     use Plugin\ModernPublicPlayer\BrandingStore;
     use Plugin\ModernPublicPlayer\PlayerPageAction;
+    use Plugin\ModernPublicPlayer\PwaAction;
     use Plugin\ModernPublicPlayer\RouteRegistrar;
     use Plugin\ModernPublicPlayer\ViewHookListener;
     use TestHarness\FakeApp;
@@ -719,6 +720,7 @@ namespace {
     $assert(isset($services[BrandingStore::class]), 'services.php registers BrandingStore');
     $assert(isset($services[AssetAction::class]), 'services.php registers AssetAction');
     $assert(isset($services[PlayerPageAction::class]), 'services.php registers PlayerPageAction');
+    $assert(isset($services[PwaAction::class]), 'services.php registers PwaAction');
     $assert(isset($services[AdminCustomizerAction::class]), 'services.php registers AdminCustomizerAction');
     $assert(isset($services[RouteRegistrar::class]), 'services.php registers RouteRegistrar');
     $assert(isset($services[ViewHookListener::class]), 'services.php registers ViewHookListener');
@@ -750,6 +752,13 @@ namespace {
     $assertSame('', $defaults['logo_url'], 'default logo_url empty');
     $assertSame('', $defaults['logo_file'], 'default logo_file empty');
     $assertSame('', $defaults['custom_footer'], 'default custom_footer empty');
+    $assertSame(true, $defaults['pwa_enabled'], 'default pwa_enabled');
+    $assertSame('', $defaults['pwa_name'], 'default pwa_name empty');
+    $assertSame('', $defaults['pwa_short_name'], 'default pwa_short_name empty');
+    $assertSame('#0b0c10', $defaults['pwa_theme_color'], 'default pwa_theme_color');
+    $assertSame('#0b0c10', $defaults['pwa_bg_color'], 'default pwa_bg_color');
+    $assertSame('', $defaults['pwa_icon_file'], 'default pwa_icon_file empty');
+    $assertSame('/play/demo_radio/icon-192.png', $defaults['pwa_icon_url'], 'default pwa_icon_url falls back to station route');
 
     // _default merge
     $store->saveDefaults([
@@ -950,6 +959,12 @@ namespace {
     $assertSame(true, $decoded['station']['mounts'][0]['is_default'], 'default mount sorted first');
     $assertSame('mp3', $decoded['station']['mounts'][0]['format'], 'BackedEnum mount format serialized');
 
+    $assertSame(true, $decoded['station']['pwa_enabled'], 'bootstrap JSON exposes pwa_enabled');
+    $assertSame('/play/demo_radio/manifest.webmanifest', $decoded['station']['pwa_manifest_url'], 'bootstrap JSON exposes pwa_manifest_url');
+    $assertSame('/play/demo_radio/sw.js', $decoded['station']['pwa_sw_url'], 'bootstrap JSON exposes pwa_sw_url');
+    $assertSame('/play/demo_radio/icon-192.png', $decoded['station']['pwa_icon_192_url'], 'bootstrap JSON exposes pwa_icon_192_url');
+    $assertSame('/play/demo_radio/icon-512.png', $decoded['station']['pwa_icon_512_url'], 'bootstrap JSON exposes pwa_icon_512_url');
+
     // Dedicated /embed route
     $embedResp = $playerAction->embed(new FakeRequest(station: $xssStation), new FakeResponse());
     $assertSame(200, $embedResp->getStatusCode(), 'embed route returns 200');
@@ -990,10 +1005,15 @@ namespace {
     $assertSame('demo_radio', $idxData['selected']['short_name'], 'admin index selects first station');
     $assertSame('Token12345', $idxData['csrf'], 'admin index passes CSRF token');
     $assertSame('/play-admin/', $idxData['urls']['switch_base'], 'admin urls switch_base matches contract');
+    $assertSame('/play-admin/demo_radio/pwa-icon', $idxData['urls']['upload_pwa_icon'], 'admin urls includes upload_pwa_icon');
+    $assertSame('/play-admin/demo_radio/pwa-icon/delete', $idxData['urls']['delete_pwa_icon'], 'admin urls includes delete_pwa_icon');
+    $assertSame('/play/demo_radio/manifest.webmanifest', $idxData['urls']['manifest'], 'admin urls includes manifest');
+    $assertSame('/play/demo_radio/icon-192.png', $idxData['urls']['pwa_icon_192'], 'admin urls includes pwa_icon_192');
+    $assertSame('/play/demo_radio/icon-512.png', $idxData['urls']['pwa_icon_512'], 'admin urls includes pwa_icon_512');
     $assert(str_contains($idxData['embedSnippet'], '<iframe '), 'admin embedSnippet contains iframe');
 
     // CSRF rejection on all POST endpoints
-    foreach (['save', 'uploadLogo', 'deleteLogo', 'reset'] as $method) {
+    foreach (['save', 'uploadLogo', 'deleteLogo', 'uploadPwaIcon', 'deletePwaIcon', 'reset'] as $method) {
         $badCsrfReq = new FakeRequest(parsedBody: ['csrf' => 'WRONGTOKEN'], csrf: $csrf, session: $session);
         $badCsrfResp = $adminAction->{$method}($badCsrfReq, new FakeResponse(), ['station_id' => 'demo_radio']);
         $assertSame(403, $badCsrfResp->getStatusCode(), "admin {$method} rejects invalid CSRF with 403");
@@ -1103,8 +1123,19 @@ namespace {
         'POST /play-admin/{station_id}/save',
         'POST /play-admin/{station_id}/logo',
         'POST /play-admin/{station_id}/logo/delete',
+        'POST /play-admin/{station_id}/pwa-icon',
+        'POST /play-admin/{station_id}/pwa-icon/delete',
         'POST /play-admin/{station_id}/reset',
-    ], $adminRouteSignatures, 'admin group registers all 6 expected routes');
+    ], $adminRouteSignatures, 'admin group registers all 8 expected routes');
+
+    $publicRouteSignatures = array_map(static fn ($r): string => $r->method . ' ' . $r->pattern, $publicGroup->routes);
+    $assertSame([
+        'GET /play/{station_id}',
+        'GET /play/{station_id}/manifest.webmanifest',
+        'GET /play/{station_id}/sw.js',
+        'GET /play/{station_id}/icon-{size:192|512}.png',
+        'GET /play/{station_id}/embed',
+    ], $publicRouteSignatures, 'public group registers player, PWA, and embed routes');
 
     // -----------------------------------------------------------------------
     // 8. ViewHookListener: bodyjs injection & double-injection guard
@@ -1125,6 +1156,129 @@ namespace {
         'ViewHookListener does not double-inject panel-nav.js'
     );
     $assertSame($bodyJsOnce, $bodyJsTwice, 'ViewHookListener is idempotent on repeat invocation');
+
+    // -----------------------------------------------------------------------
+    // 9. PwaAction & BrandingStore PWA icons (GD resize, manifest, SW, reset)
+    // -----------------------------------------------------------------------
+    $pwaAction = new PwaAction($store);
+    $pwaStation = \TestHarness\makeStation(9, 'deep_wave', 'Deep O Wave', 'Late night groove');
+
+    // Manifest with defaults
+    $manifestResp = $pwaAction->manifest(new FakeRequest(station: $pwaStation), new FakeResponse());
+    $assertSame(200, $manifestResp->getStatusCode(), 'manifest returns 200');
+    $assertSame('application/manifest+json; charset=utf-8', $manifestResp->getHeaderLine('Content-Type'), 'manifest Content-Type');
+    $assertSame('no-cache', $manifestResp->getHeaderLine('Cache-Control'), 'manifest Cache-Control');
+    $manifest = json_decode((string)$manifestResp->getBody(), true);
+    $assert(is_array($manifest), 'manifest is valid JSON');
+    $assertSame('/play/deep_wave', $manifest['id'], 'manifest id');
+    $assertSame('/play/deep_wave', $manifest['start_url'], 'manifest start_url');
+    $assertSame('/play/deep_wave', $manifest['scope'], 'manifest scope');
+    $assertSame('standalone', $manifest['display'], 'manifest display');
+    $assertSame('Deep O Wave', $manifest['name'], 'manifest name falls back to station_name');
+    $assertSame('Deep O Wave', $manifest['short_name'], 'manifest short_name falls back to first 12 chars');
+    $assertSame('#0b0c10', $manifest['theme_color'], 'manifest default theme_color');
+    $assertSame('#0b0c10', $manifest['background_color'], 'manifest default background_color');
+    $assertSame(3, count($manifest['icons']), 'manifest has 3 icons (192, 512 any, 512 maskable)');
+    $assertSame('maskable', $manifest['icons'][2]['purpose'], 'manifest 3rd icon is maskable');
+
+    // Service worker headers & network-only guards
+    $swResp = $pwaAction->serviceWorker(new FakeRequest(station: $pwaStation), new FakeResponse());
+    $assertSame(200, $swResp->getStatusCode(), 'sw.js returns 200');
+    $assertSame('text/javascript; charset=utf-8', $swResp->getHeaderLine('Content-Type'), 'sw.js Content-Type');
+    $assertSame('/play/deep_wave', $swResp->getHeaderLine('Service-Worker-Allowed'), 'sw.js Service-Worker-Allowed');
+    $assertSame('no-cache', $swResp->getHeaderLine('Cache-Control'), 'sw.js Cache-Control');
+    $swBody = (string)$swResp->getBody();
+    $assert(str_contains($swBody, 'mpp-deep_wave-v2.3.0'), 'sw.js uses per-station versioned cache name');
+    $assert(str_contains($swBody, "'/listen/'") && str_contains($swBody, "'/api/'"), 'sw.js keeps /listen/ and /api/ network-only');
+    $assert(str_contains($swBody, "'/play-admin'") && str_contains($swBody, "'/admin'"), 'sw.js keeps admin routes network-only');
+
+    // Default generated PNG icons (valid magic bytes + exact dimensions)
+    foreach ([192, 512] as $px) {
+        $iconResp = $pwaAction->icon(new FakeRequest(station: $pwaStation), new FakeResponse(), ['size' => (string)$px]);
+        $assertSame(200, $iconResp->getStatusCode(), "default icon-{$px}.png returns 200");
+        $assertSame('image/png', $iconResp->getHeaderLine('Content-Type'), "default icon-{$px}.png Content-Type");
+        $assertSame('nosniff', $iconResp->getHeaderLine('X-Content-Type-Options'), "default icon-{$px}.png nosniff");
+        $iconBytes = (string)$iconResp->getBody();
+        $assert(str_starts_with($iconBytes, "\x89PNG\r\n\x1a\n"), "default icon-{$px}.png has valid PNG signature");
+        $dim = @getimagesizefromstring($iconBytes);
+        $assertSame([$px, $px], is_array($dim) ? [$dim[0], $dim[1]] : null, "default icon-{$px}.png dimensions match");
+    }
+
+    // Custom raster upload (rectangular 300x180 PNG -> square centre-cropped 192 & 512 PNGs)
+    $srcImg = imagecreatetruecolor(300, 180);
+    imagefilledrectangle($srcImg, 0, 0, 300, 180, (int)imagecolorallocate($srcImg, 232, 168, 73));
+    ob_start();
+    imagepng($srcImg);
+    $rectPng = (string)ob_get_clean();
+
+    $pwaUpReq = new FakeRequest(
+        parsedBody: ['csrf' => 'Token12345'],
+        files: ['pwa_icon' => new FakeUploadedFile($rectPng, 'app-icon.png', 'image/png')],
+        csrf: $csrf,
+        session: $session
+    );
+    $repo->stations[] = $pwaStation;
+    $pwaUpResp = $adminAction->uploadPwaIcon($pwaUpReq, new FakeResponse(), ['station_id' => 'deep_wave']);
+    $assertSame(302, $pwaUpResp->getStatusCode(), 'admin uploadPwaIcon redirects');
+    $path192 = $store->getPwaIconPath('deep_wave', 192);
+    $path512 = $store->getPwaIconPath('deep_wave', 512);
+    $assert($path192 !== null && is_file($path192), 'resized 192x192 PNG saved on disk');
+    $assert($path512 !== null && is_file($path512), 'resized 512x512 PNG saved on disk');
+    $dim192 = @getimagesize((string)$path192);
+    $dim512 = @getimagesize((string)$path512);
+    $assertSame([192, 192], is_array($dim192) ? [$dim192[0], $dim192[1]] : null, 'uploaded PWA icon resized to 192x192');
+    $assertSame([512, 512], is_array($dim512) ? [$dim512[0], $dim512[1]] : null, 'uploaded PWA icon resized to 512x512');
+
+    // Manifest appends ?v=<mtime> when custom icon exists
+    $manifestV = json_decode((string)$pwaAction->manifest(new FakeRequest(station: $pwaStation), new FakeResponse())->getBody(), true);
+    $assert(str_contains((string)$manifestV['icons'][0]['src'], '?v='), 'manifest cache-busts uploaded custom icon');
+
+    // Serves uploaded icon bytes
+    $customIconResp = $pwaAction->icon(new FakeRequest(station: $pwaStation), new FakeResponse(), ['size' => '192']);
+    $assertSame(file_get_contents((string)$path192), (string)$customIconResp->getBody(), 'icon route serves uploaded 192 PNG');
+
+    // Reject undersized / malicious PWA icons
+    $assertThrows(
+        static fn () => $store->savePwaIconBytes('deep_wave', $validPng, 'tiny.png'),
+        \InvalidArgumentException::class,
+        'rejects PWA icon smaller than 64x64'
+    );
+    $assertThrows(
+        static fn () => $store->savePwaIconBytes('deep_wave', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'xss.svg'),
+        \InvalidArgumentException::class,
+        'rejects malicious SVG PWA icon'
+    );
+
+    // Save custom PWA metadata + disable PWA -> manifest & sw return 404
+    $store->saveForStation('deep_wave', [
+        'pwa_enabled' => false,
+        'pwa_name' => 'Deep Wave Radio',
+        'pwa_short_name' => 'DeepWave',
+        'pwa_theme_color' => '#111827',
+        'pwa_bg_color' => '#09090b',
+    ]);
+    $savedPwa = $store->getForStation('deep_wave', 'Deep O Wave', 'Late night groove');
+    $assertSame(false, $savedPwa['pwa_enabled'], 'pwa_enabled saved false');
+    $assertSame('Deep Wave Radio', $savedPwa['pwa_name'], 'pwa_name saved');
+    $assertSame('DeepWave', $savedPwa['pwa_short_name'], 'pwa_short_name saved');
+    $assertSame('#111827', $savedPwa['pwa_theme_color'], 'pwa_theme_color saved');
+    $assertSame('#09090b', $savedPwa['pwa_bg_color'], 'pwa_bg_color saved');
+    $assertSame(404, $pwaAction->manifest(new FakeRequest(station: $pwaStation), new FakeResponse())->getStatusCode(), 'manifest returns 404 when pwa_enabled is false');
+    $assertSame(404, $pwaAction->serviceWorker(new FakeRequest(station: $pwaStation), new FakeResponse())->getStatusCode(), 'sw.js returns 404 when pwa_enabled is false');
+
+    // Admin deletePwaIcon removes files and clears metadata
+    $delPwaResp = $adminAction->deletePwaIcon(new FakeRequest(parsedBody: ['csrf' => 'Token12345'], csrf: $csrf, session: $session), new FakeResponse(), ['station_id' => 'deep_wave']);
+    $assertSame(302, $delPwaResp->getStatusCode(), 'admin deletePwaIcon redirects');
+    $assertSame(null, $store->getPwaIconPath('deep_wave', 192), '192 icon deleted by deletePwaIcon');
+    $assertSame(null, $store->getPwaIconPath('deep_wave', 512), '512 icon deleted by deletePwaIcon');
+    $afterDelPwa = $store->getForStation('deep_wave', 'Deep O Wave', 'Late night groove');
+    $assertSame('', $afterDelPwa['pwa_icon_file'], 'pwa_icon_file cleared after deletePwaIcon');
+
+    // resetStation also deletes uploaded PWA icons
+    $store->savePwaIconBytes('deep_wave', $rectPng, 'reupload.png');
+    $assert($store->getPwaIconPath('deep_wave', 512) !== null, 're-uploaded 512 icon exists before reset');
+    $store->resetStation('deep_wave');
+    $assertSame(null, $store->getPwaIconPath('deep_wave', 512), 'resetStation removes PWA icon files');
 
     echo "Results: {$passed} passed, {$failed} failed.\n";
     exit($failed === 0 ? 0 : 1);

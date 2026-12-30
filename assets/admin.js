@@ -40,6 +40,7 @@
 
   let previewObjectUrl = null;
   let isUploadingLogo = false;
+  let pwaPreviewObjectUrl = null;
 
   // Station switcher
   if (switcher) {
@@ -171,9 +172,146 @@
     });
   }
 
+  // Reusable auto-upload wiring for App Icon (PWA) dropzone + color-pair sync
+  const pwaDropzone = document.getElementById('pwa-icon-dropzone');
+  const pwaUploadForm = document.getElementById('pwa-icon-upload-form');
+  const pwaUploadSubmit = document.getElementById('pwa-icon-upload-submit');
+  const pwaFileInput = document.getElementById('pwa-icon-input');
+  const pwaFileName = document.getElementById('pwa-icon-file-name');
+  const pwaFileError = document.getElementById('pwa-icon-error');
+  const pwaPreviewImg = document.getElementById('pwa-icon-preview-img');
+  const pwaMonogram = document.getElementById('pwa-icon-monogram');
+  let isUploadingPwaIcon = false;
+
+  if (pwaPreviewImg) {
+    pwaPreviewImg.addEventListener('error', () => {
+      pwaPreviewImg.hidden = true;
+      if (pwaMonogram) pwaMonogram.hidden = false;
+    });
+  }
+
+  function handlePwaIconFile(file, autoSubmit = false) {
+    if (pwaFileError) {
+      pwaFileError.hidden = true;
+      pwaFileError.textContent = '';
+    }
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      if (pwaFileError) {
+        pwaFileError.textContent = 'File exceeds 2 MB limit.';
+        pwaFileError.hidden = false;
+      }
+      if (pwaFileName) pwaFileName.textContent = 'Drop or browse — auto-resizes to 192 & 512px';
+      if (pwaFileInput) pwaFileInput.value = '';
+      return;
+    }
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) && !/\.(png|jpe?g|webp|svg)$/i.test(file.name)) {
+      if (pwaFileError) {
+        pwaFileError.textContent = 'Please choose a PNG, JPG, WebP, or SVG image.';
+        pwaFileError.hidden = false;
+      }
+      if (pwaFileInput) pwaFileInput.value = '';
+      return;
+    }
+    if (pwaPreviewImg) {
+      if (pwaPreviewObjectUrl) URL.revokeObjectURL(pwaPreviewObjectUrl);
+      pwaPreviewObjectUrl = URL.createObjectURL(file);
+      pwaPreviewImg.src = pwaPreviewObjectUrl;
+      pwaPreviewImg.hidden = false;
+      if (pwaMonogram) pwaMonogram.hidden = true;
+    }
+    if (autoSubmit && pwaUploadForm && !isUploadingPwaIcon) {
+      isUploadingPwaIcon = true;
+      if (pwaFileName) pwaFileName.textContent = `Uploading ${file.name}…`;
+      if (pwaUploadSubmit) {
+        pwaUploadSubmit.disabled = true;
+        pwaUploadSubmit.textContent = 'Uploading…';
+      }
+      window.setTimeout(() => pwaUploadForm.submit(), 80);
+    } else if (pwaFileName) {
+      pwaFileName.textContent = file.name;
+    }
+  }
+
+  if (pwaUploadForm) {
+    pwaUploadForm.addEventListener('submit', (e) => {
+      const file = pwaFileInput && pwaFileInput.files && pwaFileInput.files[0];
+      if (!file) {
+        e.preventDefault();
+        if (pwaFileError) {
+          pwaFileError.textContent = 'Please choose an icon image first.';
+          pwaFileError.hidden = false;
+        }
+        return;
+      }
+      if (isUploadingPwaIcon) {
+        e.preventDefault();
+        return;
+      }
+      isUploadingPwaIcon = true;
+      if (pwaFileName) pwaFileName.textContent = `Uploading ${file.name}…`;
+      if (pwaUploadSubmit) {
+        pwaUploadSubmit.disabled = true;
+        pwaUploadSubmit.textContent = 'Uploading…';
+      }
+    });
+  }
+
+  if (pwaFileInput) {
+    pwaFileInput.addEventListener('change', () => {
+      handlePwaIconFile(pwaFileInput.files && pwaFileInput.files[0], true);
+    });
+  }
+
+  if (pwaDropzone && pwaFileInput) {
+    ['dragenter', 'dragover'].forEach((evt) => {
+      pwaDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        pwaDropzone.classList.add('is-dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      pwaDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        pwaDropzone.classList.remove('is-dragover');
+      });
+    });
+    pwaDropzone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length > 0) {
+        pwaFileInput.files = files;
+        handlePwaIconFile(files[0], true);
+      }
+    });
+  }
+
+  // Sync PWA Theme & Splash color pickers with hex text fields
+  [
+    ['field-pwa-theme-picker', 'field-pwa-theme-hex'],
+    ['field-pwa-bg-picker', 'field-pwa-bg-hex'],
+  ].forEach(([pickerId, hexId]) => {
+    const picker = document.getElementById(pickerId);
+    const hex = document.getElementById(hexId);
+    if (!picker || !hex) return;
+    picker.addEventListener('input', () => {
+      hex.value = picker.value.toLowerCase();
+      markDirty();
+    });
+    hex.addEventListener('input', () => {
+      const val = hex.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+        picker.value = val.toLowerCase();
+      }
+      markDirty();
+    });
+  });
+
   window.addEventListener('pagehide', () => {
     if (previewObjectUrl) {
       URL.revokeObjectURL(previewObjectUrl);
+    }
+    if (pwaPreviewObjectUrl) {
+      URL.revokeObjectURL(pwaPreviewObjectUrl);
     }
   });
 

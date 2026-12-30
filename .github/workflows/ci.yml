@@ -28,7 +28,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: json, fileinfo
+          extensions: json, fileinfo, gd
           coverage: none
 
       - name: Syntax check (php -l)

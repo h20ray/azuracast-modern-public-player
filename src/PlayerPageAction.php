@@ -88,6 +88,9 @@ final class PlayerPageAction
 
         $publicUrl = $baseUrl . '/play/' . rawurlencode($shortName);
         $embedUrl = $publicUrl . '/embed';
+        $pwaEnabled = (bool)($branding['pwa_enabled'] ?? true);
+        $pwaVersion = $this->store->getPwaIconVersion($shortName);
+        $pwaVersionQuery = $pwaVersion > 0 ? '?v=' . $pwaVersion : '';
 
         $station = [
             'id' => $stationId,
@@ -101,6 +104,11 @@ final class PlayerPageAction
             'sse_url' => $baseUrl . '/api/live/nowplaying/sse',
             'default_art_url' => $baseUrl . '/static/img/generic_song.jpg',
             'mounts' => $mounts,
+            'pwa_enabled' => $pwaEnabled,
+            'pwa_manifest_url' => '/play/' . rawurlencode($shortName) . '/manifest.webmanifest',
+            'pwa_sw_url' => '/play/' . rawurlencode($shortName) . '/sw.js',
+            'pwa_icon_192_url' => '/play/' . rawurlencode($shortName) . '/icon-192.png' . $pwaVersionQuery,
+            'pwa_icon_512_url' => '/play/' . rawurlencode($shortName) . '/icon-512.png' . $pwaVersionQuery,
         ];
 
         $pageUrl = $embed ? $embedUrl : $publicUrl;

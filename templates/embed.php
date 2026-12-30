@@ -169,11 +169,7 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
     </div>
 
     <div class="horizon-aura is-embed" aria-hidden="true">
-      <div class="horizon-bloom">
-        <span class="horizon-lobe horizon-lobe-1"></span>
-        <span class="horizon-lobe horizon-lobe-2"></span>
-        <span class="horizon-bloom-core"></span>
-      </div>
+      <canvas class="horizon-canvas" id="horizon-canvas" width="640" height="56"></canvas>
       <div class="horizon-seam"></div>
     </div>
 
