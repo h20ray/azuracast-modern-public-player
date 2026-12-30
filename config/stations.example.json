@@ -1,0 +1,59 @@
+{
+  "_default": {
+    "tagline": "Streaming live 24/7",
+    "logo_url": "",
+    "accent_color": "#6366f1",
+    "theme": "dark",
+    "show_visualizer": true,
+    "show_history": true,
+    "show_listeners": true,
+    "show_sleep_timer": true,
+    "socials": {
+      "instagram": "",
+      "tiktok": "",
+      "whatsapp": "",
+      "youtube": "",
+      "x": "",
+      "website": ""
+    },
+    "custom_footer": "Powered by AzuraCast"
+  },
+  "my_station": {
+    "tagline": "Non-stop indie, pop, and late-night grooves",
+    "logo_url": "",
+    "accent_color": "#ec4899",
+    "theme": "dark",
+    "show_visualizer": true,
+    "show_history": true,
+    "show_listeners": true,
+    "show_sleep_timer": true,
+    "socials": {
+      "instagram": "https://instagram.com/example_radio",
+      "tiktok": "https://tiktok.com/@example_radio",
+      "whatsapp": "https://wa.me/6281234567890",
+      "youtube": "https://youtube.com/@example_radio",
+      "x": "https://x.com/example_radio",
+      "website": "https://example.com"
+    },
+    "custom_footer": "© 2026 My Station"
+  },
+  "morning_fm": {
+    "tagline": "Fresh music and local stories every morning",
+    "logo_url": "https://example.com/assets/morning-fm-logo.png",
+    "accent_color": "#0ea5e9",
+    "theme": "auto",
+    "show_visualizer": true,
+    "show_history": true,
+    "show_listeners": false,
+    "show_sleep_timer": true,
+    "socials": {
+      "instagram": "https://instagram.com/morning_fm",
+      "tiktok": "",
+      "whatsapp": "",
+      "youtube": "",
+      "x": "",
+      "website": "https://morning.example.com"
+    },
+    "custom_footer": ""
+  }
+}

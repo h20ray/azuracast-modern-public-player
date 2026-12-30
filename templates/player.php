@@ -1,0 +1,391 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Modern Public Player — Full Page Template
+ *
+ * Expected variables (via extract):
+ * - array $station
+ * - array $branding
+ * - bool $embed
+ * - string $assetsBase
+ * - string $bootstrapJson
+ * - string $pageUrl
+ * - string $ogImageUrl
+ * - string $pageTitle
+ * - string $pageDescription
+ */
+
+$e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+$safeUrl = static function (mixed $url): string {
+    $u = trim((string) $url);
+    if ($u === '') {
+        return '';
+    }
+    if (str_starts_with($u, '/') && !str_starts_with($u, '//')) {
+        return $u;
+    }
+    $scheme = strtolower((string) parse_url($u, PHP_URL_SCHEME));
+    return in_array($scheme, ['http', 'https'], true) ? $u : '';
+};
+
+$stationName = (string) ($branding['station_name'] ?? $station['name'] ?? 'Radio Station');
+$shortName = (string) ($branding['short_name'] ?? $station['short_name'] ?? '');
+$tagline = (string) ($branding['tagline'] ?? $station['description'] ?? '');
+$logoUrl = $safeUrl($branding['logo_url'] ?? '');
+$customFooter = (string) ($branding['custom_footer'] ?? '');
+
+$rawAccent = (string) ($branding['accent_color'] ?? '#6366f1');
+$accentColor = preg_match('/^#[0-9a-fA-F]{6}$/', $rawAccent) === 1 ? strtolower($rawAccent) : '#6366f1';
+
+$rawTheme = (string) ($branding['theme'] ?? 'dark');
+$theme = in_array($rawTheme, ['dark', 'light', 'auto'], true) ? $rawTheme : 'dark';
+
+$showVisualizer = (bool) ($branding['show_visualizer'] ?? true);
+$showHistory = (bool) ($branding['show_history'] ?? true);
+$showListeners = (bool) ($branding['show_listeners'] ?? true);
+$showSleepTimer = (bool) ($branding['show_sleep_timer'] ?? true);
+
+$socialsRaw = is_array($branding['socials'] ?? null) ? $branding['socials'] : [];
+$socialMeta = [
+    'instagram' => ['label' => 'Instagram', 'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor"/></svg>'],
+    'tiktok' => ['label' => 'TikTok', 'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3v11.1a3.6 3.6 0 1 1-2.6-3.46V7.7a6.4 6.4 0 1 0 5.4 6.32V8.9a7.7 7.7 0 0 0 4.2 1.25V7.35A4.9 4.9 0 0 1 17.3 3h-2.8Z" fill="currentColor"/></svg>'],
+    'whatsapp' => ['label' => 'WhatsApp', 'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.1 8.6c.2-.4.5-.4.7-.4h.6c.2 0 .4.1.5.4l.7 1.7c.1.2 0 .4-.1.6l-.5.6c-.1.1-.2.3-.1.5.4.8 1.2 1.6 2.1 2.1.2.1.4 0 .5-.1l.6-.5c.2-.1.4-.2.6-.1l1.7.7c.3.1.4.3.4.5v.6c0 .2 0 .5-.4.7-.6.4-1.5.6-2.4.3a8.8 8.8 0 0 1-4.8-4.8c-.3-.9-.1-1.8.3-2.4Z" fill="currentColor"/></svg>'],
+    'youtube' => ['label' => 'YouTube', 'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 9.4v5.2l4.8-2.6-4.8-2.6Z" fill="currentColor"/></svg>'],
+    'x' => ['label' => 'X', 'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 3h2.9l-6.3 7.2L22 21h-5.8l-4.5-6-5.2 6H3.6l6.7-7.7L3.3 3h5.9l4.1 5.4L18.2 3Zm-1 16.3h1.6L8.2 4.6H6.5l10.7 14.7Z" fill="currentColor"/></svg>'],
+    'website' => ['label' => 'Website', 'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'],
+];
+
+$activeSocials = [];
+foreach ($socialMeta as $key => $meta) {
+    $href = $safeUrl($socialsRaw[$key] ?? '');
+    if ($href !== '') {
+        $activeSocials[$key] = ['href' => $href, 'label' => $meta['label'], 'icon' => $meta['icon']];
+    }
+}
+
+$initials = '';
+$words = preg_split('/\s+/u', trim($stationName)) ?: [];
+foreach ($words as $w) {
+    if ($w === '') {
+        continue;
+    }
+    $initials .= function_exists('mb_substr') && function_exists('mb_strtoupper')
+        ? mb_strtoupper(mb_substr($w, 0, 1))
+        : strtoupper(substr($w, 0, 1));
+    if (strlen($initials) >= 2) {
+        break;
+    }
+}
+if ($initials === '') {
+    $initials = 'FM';
+}
+
+$mounts = is_array($station['mounts'] ?? null) ? $station['mounts'] : [];
+$defaultArtUrl = $safeUrl($station['default_art_url'] ?? '');
+$ogImageSafe = $safeUrl($ogImageUrl ?? '') ?: $defaultArtUrl;
+$pageUrlSafe = $safeUrl($pageUrl ?? '');
+$publicUrlSafe = $safeUrl($station['public_url'] ?? '') ?: $pageUrlSafe;
+$embedUrlSafe = $safeUrl($station['embed_url'] ?? '');
+$embedSnippet = $embedUrlSafe !== ''
+    ? '<iframe src="' . $embedUrlSafe . '" title="' . $stationName . ' Player" width="100%" height="148" style="border:0;border-radius:16px;overflow:hidden;" allow="autoplay; encrypted-media" loading="lazy"></iframe>'
+    : '';
+$assetsBaseSafe = rtrim($safeUrl($assetsBase ?? '/play-assets') ?: '/play-assets', '/');
+$themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' : 'light dark');
+?>
+<!doctype html>
+<html lang="en" data-theme="<?= $e($theme) ?>" data-mode="full" style="--accent: <?= $e($accentColor) ?>;">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="<?= $e($themeMetaContent) ?>">
+  <meta name="theme-color" content="<?= $e($accentColor) ?>">
+  <title><?= $e($pageTitle ?? ($stationName . ' — Live Radio')) ?></title>
+  <meta name="description" content="<?= $e($pageDescription ?? ($tagline !== '' ? $tagline : ('Listen live to ' . $stationName))) ?>">
+<?php if ($pageUrlSafe !== ''): ?>
+  <link rel="canonical" href="<?= $e($pageUrlSafe) ?>">
+  <meta property="og:url" content="<?= $e($pageUrlSafe) ?>">
+<?php endif; ?>
+  <meta property="og:type" content="music.radio_station">
+  <meta property="og:title" content="<?= $e($pageTitle ?? $stationName) ?>">
+  <meta property="og:description" content="<?= $e($pageDescription ?? $tagline) ?>">
+<?php if ($ogImageSafe !== ''): ?>
+  <meta property="og:image" content="<?= $e($ogImageSafe) ?>">
+  <meta name="twitter:image" content="<?= $e($ogImageSafe) ?>">
+<?php endif; ?>
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="<?= $e($assetsBaseSafe . '/player.css') ?>">
+  <script type="application/json" id="player-bootstrap"><?= $bootstrapJson ?></script>
+</head>
+<body>
+  <a href="#main-player" class="skip-link visually-hidden">Skip to player</a>
+
+  <!-- Dynamic ambient album-art crossfade backdrop -->
+  <div class="ambient-stage" aria-hidden="true">
+    <div class="ambient-layer is-active" id="ambient-layer-a"<?php if ($defaultArtUrl !== ''): ?> style="background-image: url('<?= $e($defaultArtUrl) ?>');"<?php endif; ?>></div>
+    <div class="ambient-layer" id="ambient-layer-b"></div>
+    <div class="ambient-scrim"></div>
+    <div class="ambient-glow"></div>
+  </div>
+
+  <div class="player-shell">
+    <header class="player-header">
+      <div class="brand-cluster">
+        <div class="station-logo-wrap" id="station-logo-wrap">
+<?php if ($logoUrl !== ''): ?>
+          <img
+            src="<?= $e($logoUrl) ?>"
+            alt="<?= $e($stationName) ?> logo"
+            class="station-logo"
+            id="station-logo-img"
+            width="44"
+            height="44"
+            decoding="async"
+          >
+          <span class="station-monogram" id="station-monogram" hidden aria-hidden="true"><?= $e($initials) ?></span>
+<?php else: ?>
+          <img src="" alt="" class="station-logo" id="station-logo-img" width="44" height="44" hidden>
+          <span class="station-monogram" id="station-monogram" aria-hidden="true"><?= $e($initials) ?></span>
+<?php endif; ?>
+        </div>
+        <div class="brand-copy">
+          <h1 class="station-title" id="station-name"><?= $e($stationName) ?></h1>
+          <p class="station-tagline" id="station-tagline"<?= $tagline === '' ? ' hidden' : '' ?>><?= $e($tagline) ?></p>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <span class="status-pill is-loading" id="status-pill" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status-text">LIVE</span>
+        </span>
+
+        <span class="listener-pill" id="listener-pill"<?= $showListeners ? '' : ' hidden' ?> aria-label="Current listeners">
+          <svg viewBox="0 0 24 24" class="icon-sm" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0v3a2 2 0 0 1-2 2h-1.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1H19a7 7 0 0 0-14 0h2.5a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2v-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <span id="listener-count">—</span>
+        </span>
+
+        <button type="button" class="icon-btn" id="open-share-btn" aria-label="Share and embed player" title="Share &amp; Embed">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a3 3 0 1 0-2.83-4H15a3 3 0 0 0 .19 1.05L8.91 8.7a3 3 0 1 0 0 6.6l6.28 3.65A3 3 0 1 0 16 17a3 3 0 0 0-.19.05L9.53 13.4a3 3 0 0 0 0-2.8l6.28-3.65c.54.65 1.32 1.05 2.19 1.05Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-player" class="player-grid<?= $showHistory ? '' : ' is-single-col' ?>">
+      <section class="now-card glass-panel" aria-label="Now playing">
+        <div class="art-stage">
+          <div class="art-frame" id="art-frame">
+            <img
+              src="<?= $e($defaultArtUrl) ?>"
+              alt="Album artwork"
+              class="art-image<?= $defaultArtUrl === '' ? ' is-empty' : '' ?>"
+              id="track-art"
+              width="480"
+              height="480"
+              decoding="async"
+            >
+            <div class="art-placeholder" id="art-placeholder" aria-hidden="true"<?= $defaultArtUrl !== '' ? ' hidden' : '' ?>>
+              <svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-info">
+          <p class="now-label">
+            <span id="live-badge-label">NOW PLAYING</span>
+            <span class="sleep-badge" id="sleep-badge" hidden aria-live="polite">
+              <svg viewBox="0 0 24 24" class="icon-xs" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+              <span id="sleep-countdown"></span>
+            </span>
+          </p>
+          <h2 class="track-title" id="track-title">Connecting to stream…</h2>
+          <p class="track-artist" id="track-artist"><?= $e($stationName) ?></p>
+          <p class="track-album" id="track-album" hidden></p>
+        </div>
+
+        <div class="visualizer-wrap" id="visualizer-wrap"<?= $showVisualizer ? '' : ' hidden' ?> aria-hidden="true">
+          <canvas id="visualizer-canvas" class="visualizer-canvas" width="480" height="56"></canvas>
+        </div>
+
+        <div class="controls-row">
+          <div class="controls-left">
+            <button
+              type="button"
+              class="icon-btn"
+              id="sleep-open-btn"
+              aria-label="Sleep timer"
+              title="Sleep timer"
+              <?= $showSleepTimer ? '' : ' hidden' ?>
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="play-btn"
+            id="play-btn"
+            aria-label="Play stream"
+            aria-pressed="false"
+          >
+            <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7Z" fill="currentColor"/></svg>
+            <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/><rect x="13.3" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/></svg>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+
+          <div class="controls-right">
+            <button
+              type="button"
+              class="icon-btn"
+              id="mute-btn"
+              aria-label="Mute audio"
+              aria-pressed="false"
+            >
+              <svg class="vol-high-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 8.8a4.5 4.5 0 0 1 0 6.4M19.2 6.2a8 8 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <svg class="vol-mute-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
+            <label for="volume-slider" class="visually-hidden">Volume</label>
+            <input
+              type="range"
+              id="volume-slider"
+              class="volume-slider"
+              min="0"
+              max="100"
+              step="1"
+              value="85"
+              aria-label="Volume"
+            >
+          </div>
+        </div>
+
+<?php if (count($mounts) > 1): ?>
+        <div class="mount-row">
+          <label for="mount-select" class="mount-label">Stream quality</label>
+          <select id="mount-select" class="mount-select">
+<?php foreach ($mounts as $idx => $mount):
+    $mUrl = $safeUrl($mount['url'] ?? '');
+    if ($mUrl === '') {
+        continue;
+    }
+    $mName = (string) ($mount['name'] ?? ('Stream ' . ($idx + 1)));
+    $mBitrate = isset($mount['bitrate']) && (int) $mount['bitrate'] > 0 ? (int) $mount['bitrate'] . ' kbps' : '';
+    $mFormat = strtoupper(trim((string) ($mount['format'] ?? '')));
+    $mParts = array_filter([$mName, trim($mFormat . ' ' . $mBitrate)]);
+    $mSelected = !empty($mount['is_default']);
+?>
+            <option value="<?= $e($mUrl) ?>"<?= $mSelected ? ' selected' : '' ?>><?= $e(implode(' · ', $mParts)) ?></option>
+<?php endforeach; ?>
+          </select>
+        </div>
+<?php endif; ?>
+
+        <p class="playback-feedback" id="playback-feedback" role="status" aria-live="polite"></p>
+      </section>
+
+      <aside class="history-panel glass-panel" id="history-panel" aria-labelledby="history-heading"<?= $showHistory ? '' : ' hidden' ?>>
+        <div class="panel-header">
+          <h2 id="history-heading" class="panel-title">Recently Played</h2>
+          <button
+            type="button"
+            class="panel-toggle-btn"
+            id="history-toggle-btn"
+            aria-expanded="true"
+            aria-controls="history-list"
+          >Hide</button>
+        </div>
+        <ol class="history-list" id="history-list">
+          <li class="history-empty">Waiting for recent tracks…</li>
+        </ol>
+      </aside>
+    </main>
+
+    <footer class="player-footer">
+<?php if (!empty($activeSocials)): ?>
+      <nav aria-label="Station social links" class="social-nav">
+        <ul class="social-list">
+<?php foreach ($activeSocials as $key => $social): ?>
+          <li>
+            <a
+              href="<?= $e($social['href']) ?>"
+              class="social-link"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="<?= $e($stationName . ' on ' . $social['label']) ?>"
+              title="<?= $e($social['label']) ?>"
+            ><?= $social['icon'] ?></a>
+          </li>
+<?php endforeach; ?>
+        </ul>
+      </nav>
+<?php endif; ?>
+      <p class="footer-text" id="custom-footer"<?= $customFooter === '' ? ' hidden' : '' ?>><?= $e($customFooter) ?></p>
+      <p class="footer-meta">Powered by AzuraCast Modern Public Player</p>
+    </footer>
+  </div>
+
+  <!-- Sleep Timer Dialog -->
+  <dialog id="sleep-dialog" class="modal-dialog glass-panel" closedby="any" aria-labelledby="sleep-dialog-title">
+    <div class="dialog-header">
+      <h1 id="sleep-dialog-title" class="dialog-title">Sleep Timer</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="icon-btn" aria-label="Close sleep timer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        </button>
+      </form>
+    </div>
+    <p class="dialog-copy">Gently fades out audio and pauses playback when the timer ends.</p>
+    <div class="sleep-options">
+      <button type="button" class="sleep-preset-btn" data-sleep-minutes="15">15 min</button>
+      <button type="button" class="sleep-preset-btn" data-sleep-minutes="30">30 min</button>
+      <button type="button" class="sleep-preset-btn" data-sleep-minutes="45">45 min</button>
+      <button type="button" class="sleep-preset-btn" data-sleep-minutes="60">60 min</button>
+    </div>
+    <div class="dialog-status" id="sleep-dialog-status" aria-live="polite">Timer is off.</div>
+    <div class="dialog-actions">
+      <button type="button" class="btn-secondary" id="sleep-cancel-btn" hidden>Cancel timer</button>
+      <form method="dialog">
+        <button type="submit" value="done" class="btn-primary" autofocus>Done</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Share & Embed Dialog -->
+  <dialog id="share-dialog" class="modal-dialog glass-panel" closedby="any" aria-labelledby="share-dialog-title">
+    <div class="dialog-header">
+      <h1 id="share-dialog-title" class="dialog-title">Share &amp; Embed</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="icon-btn" aria-label="Close share dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        </button>
+      </form>
+    </div>
+
+    <div class="share-group">
+      <label for="share-link-input" class="field-label">Direct Player Link</label>
+      <div class="copy-row">
+        <input type="text" id="share-link-input" class="field-input" readonly value="<?= $e($publicUrlSafe) ?>">
+        <button type="button" class="btn-primary copy-btn" data-copy-target="share-link-input">Copy</button>
+      </div>
+    </div>
+
+<?php if ($embedSnippet !== ''): ?>
+    <div class="share-group">
+      <label for="share-embed-input" class="field-label">Embed Code (<code>&lt;iframe&gt;</code>)</label>
+      <textarea id="share-embed-input" class="field-textarea" rows="3" readonly><?= $e($embedSnippet) ?></textarea>
+      <div class="copy-row-end">
+        <button type="button" class="btn-secondary copy-btn" data-copy-target="share-embed-input">Copy Embed Code</button>
+      </div>
+    </div>
+<?php endif; ?>
+
+    <p class="copy-feedback" id="share-copy-feedback" role="status" aria-live="polite"></p>
+  </dialog>
+
+  <!-- Polite announcement region for track changes -->
+  <div class="visually-hidden" id="sr-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <audio id="radio-audio" preload="none" crossorigin="anonymous"></audio>
+  <script src="<?= $e($assetsBaseSafe . '/player.js') ?>" defer></script>
+</body>
+</html>

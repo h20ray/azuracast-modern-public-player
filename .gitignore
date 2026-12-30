@@ -1,0 +1,29 @@
+# Composer dependencies
+vendor/
+
+# Test & coverage artifacts
+.phpunit.result.cache
+.phpunit.cache/
+coverage/
+
+# Environment & local config
+.env
+.env.local
+.env.*.local
+
+# Runtime branding & uploaded logos
+stations.json
+assets/logos/*
+!assets/logos/.gitkeep
+
+# IDE & editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

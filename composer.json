@@ -1,0 +1,23 @@
+{
+    "name": "h20ray/azuracast-modern-public-player",
+    "description": "Zero-dependency AzuraCast 0.24.x plugin providing a modern glassmorphism public player, embed widget, and built-in admin customizer.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Andoru Ray",
+            "homepage": "https://github.com/h20ray"
+        }
+    ],
+    "require": {
+        "php": ">=8.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "Plugin\\ModernPublicPlayer\\": "src/"
+        }
+    },
+    "scripts": {
+        "test": "php tests/run_tests.php"
+    }
+}
