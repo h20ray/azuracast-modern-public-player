@@ -1,5 +1,6 @@
-/* Modern Public Player — v2.0.0 Runtime (Full Page + Embed Widget)
- * Zero external dependencies, strict CSP safe, CORS-resilient playback & hairline visualizer.
+/* Modern Public Player — v2.1.0 Runtime
+ * Apple Intelligence / Gemini Live Audio-Reactive Ambient Aura + Luminous Play Halo.
+ * Zero vertical equalizer bars, zero external dependencies, strict CSP & CORS resilient.
  */
 (() => {
   'use strict';
@@ -20,6 +21,7 @@
   const branding = config.branding || {};
   const isEmbed = Boolean(config.embed || document.documentElement.dataset.mode === 'embed');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const demoPlaying = new URLSearchParams(window.location.search).get('demo_playing') === '1';
 
   // DOM refs
   const root = document.documentElement;
@@ -45,8 +47,6 @@
   const customFooter = document.getElementById('custom-footer');
   const ambientA = document.getElementById('ambient-layer-a');
   const ambientB = document.getElementById('ambient-layer-b');
-  const visualizerWrap = document.getElementById('visualizer-wrap');
-  const visualizerCanvas = document.getElementById('visualizer-canvas');
   const historyPanel = document.getElementById('history-panel');
   const historyList = document.getElementById('history-list');
   const historyToggleBtn = document.getElementById('history-toggle-btn');
@@ -74,14 +74,17 @@
   let reconnectAttempts = 0;
   let retriedWithoutCors = false;
 
-  // Visualizer state
+  // Audio-Reactive Ambient Aura state
   let audioCtx = null;
   let analyser = null;
   let sourceNode = null;
   let freqData = null;
-  let vizMode = 'fallback';
-  let vizRaf = 0;
-  let vizPhase = 0;
+  let auraMode = 'breath'; // 'webaudio' | 'breath'
+  let auraRaf = 0;
+  let auraPhase = 0;
+  let curEnergy = demoPlaying ? 0.82 : 0.22;
+  let curBass = demoPlaying ? 0.74 : 0.14;
+  let auraEnabled = root.dataset.aura !== 'off';
 
   // Sleep timer state
   let sleepEndsAt = 0;
@@ -154,6 +157,216 @@
     }
   }
 
+  // ── Harmonic Album-Art Color Extraction (offscreen 16x16 canvas) ───────────
+
+  function hexToRgb(hex) {
+    const clean = (hex || '#e8a849').replace('#', '');
+    const full = clean.length === 6 ? clean : 'e8a849';
+    return [
+      parseInt(full.slice(0, 2), 16),
+      parseInt(full.slice(2, 4), 16),
+      parseInt(full.slice(4, 6), 16),
+    ];
+  }
+
+  function rgbToHex(r, g, b) {
+    const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+    return (
+      '#' +
+      [clamp(r), clamp(g), clamp(b)]
+        .map((v) => v.toString(16).padStart(2, '0'))
+        .join('')
+    );
+  }
+
+  function boostSaturation(r, g, b, boost = 1.25) {
+    const avg = (r + g + b) / 3;
+    return [
+      avg + (r - avg) * boost,
+      avg + (g - avg) * boost,
+      avg + (b - avg) * boost,
+    ];
+  }
+
+  function applyAuraTriad(c1, c2, c3) {
+    root.style.setProperty('--aura-c1', c1);
+    root.style.setProperty('--aura-c2', c2);
+    root.style.setProperty('--aura-c3', c3);
+  }
+
+  function applyFallbackAuraColors() {
+    const accent = getComputedStyle(root).getPropertyValue('--accent').trim() || '#e8a849';
+    const [r, g, b] = hexToRgb(accent);
+    const c1 = rgbToHex(r, g, b);
+    const c2 = rgbToHex(r * 0.65 + 70, g * 0.85 + 55, Math.min(255, b * 0.9 + 85));
+    const c3 = rgbToHex(Math.min(255, r * 0.85 + 35), g * 0.7 + 40, b * 0.6 + 60);
+    applyAuraTriad(c1, c2, c3);
+  }
+
+  function extractAuraColorsFromArt(url) {
+    if (!url) {
+      applyFallbackAuraColors();
+      return;
+    }
+    const probe = new Image();
+    probe.crossOrigin = 'anonymous';
+    probe.decoding = 'async';
+    probe.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 16;
+        c.height = 16;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        if (!ctx) {
+          applyFallbackAuraColors();
+          return;
+        }
+        ctx.drawImage(probe, 0, 0, 16, 16);
+        const data = ctx.getImageData(0, 0, 16, 16).data;
+
+        // Bucket upper-half, mid-band, and lower-half colors for harmonious gradient orbs
+        const buckets = [
+          { r: 0, g: 0, b: 0, n: 0 },
+          { r: 0, g: 0, b: 0, n: 0 },
+          { r: 0, g: 0, b: 0, n: 0 },
+        ];
+        for (let y = 0; y < 16; y++) {
+          const bIdx = y < 5 ? 0 : y < 11 ? 1 : 2;
+          for (let x = 0; x < 16; x++) {
+            const i = (y * 16 + x) * 4;
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            // Skip near-black and blown-out white pixels so orbs stay luminous
+            if (lum < 28 || lum > 238) {
+              continue;
+            }
+            buckets[bIdx].r += r;
+            buckets[bIdx].g += g;
+            buckets[bIdx].b += b;
+            buckets[bIdx].n += 1;
+          }
+        }
+
+        const accentHex = getComputedStyle(root).getPropertyValue('--accent').trim() || '#e8a849';
+        const fallbackRgb = hexToRgb(accentHex);
+
+        const resolved = buckets.map((bk, idx) => {
+          if (bk.n === 0) {
+            return rgbToHex(fallbackRgb[0], fallbackRgb[1], fallbackRgb[2]);
+          }
+          const [sr, sg, sb] = boostSaturation(bk.r / bk.n, bk.g / bk.n, bk.b / bk.n, idx === 2 ? 1.3 : 1.38);
+          return rgbToHex(sr, sg, sb);
+        });
+
+        // Blend subtle warmth from station accent into orb 3 so identity remains cohesive
+        applyAuraTriad(resolved[0], resolved[1], resolved[2]);
+      } catch {
+        applyFallbackAuraColors();
+      }
+    };
+    probe.onerror = () => applyFallbackAuraColors();
+    probe.src = url;
+  }
+
+  // ── Audio-Reactive Ambient Aura Animation Loop ─────────────────────────────
+
+  function initWebAudioAnalyser() {
+    if (sourceNode || !audio || !audio.hasAttribute('crossorigin')) {
+      return;
+    }
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextCtor) {
+      auraMode = 'breath';
+      return;
+    }
+    try {
+      audioCtx = new AudioContextCtor();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.82;
+      sourceNode = audioCtx.createMediaElementSource(audio);
+      sourceNode.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      auraMode = 'webaudio';
+    } catch {
+      auraMode = 'breath';
+    }
+  }
+
+  function stepAura() {
+    if (!auraEnabled || document.hidden) {
+      auraRaf = 0;
+      return;
+    }
+
+    const active = wantsPlay || demoPlaying;
+    let targetEnergy = 0.22;
+    let targetBass = 0.14;
+
+    if (active && !reducedMotion.matches) {
+      let usedLive = false;
+      if (wantsPlay && auraMode === 'webaudio' && analyser && freqData && audio && !audio.paused) {
+        analyser.getByteFrequencyData(freqData);
+        let bassSum = 0;
+        let totalSum = 0;
+        const bassBins = Math.min(8, freqData.length);
+        for (let i = 0; i < freqData.length; i++) {
+          totalSum += freqData[i];
+          if (i < bassBins) {
+            bassSum += freqData[i];
+          }
+        }
+        if (totalSum > 14) {
+          targetBass = Math.min(1, bassSum / (bassBins * 255) * 1.45);
+          targetEnergy = Math.min(1, totalSum / (freqData.length * 255) * 1.9);
+          usedLive = true;
+        }
+      }
+
+      if (!usedLive) {
+        // Calm organic multi-sine breathing envelope (CORS fallback & demo playing)
+        auraPhase += 0.022;
+        const slow = Math.sin(auraPhase) * 0.5 + 0.5;
+        const mid = Math.sin(auraPhase * 1.7 + 1.1) * 0.5 + 0.5;
+        targetEnergy = 0.62 + slow * 0.26 + mid * 0.12;
+        targetBass = 0.48 + slow * 0.34;
+      }
+    } else if (active && reducedMotion.matches) {
+      targetEnergy = 0.68;
+      targetBass = 0.4;
+    }
+
+    // Smooth lerp damping (0.12)
+    curEnergy += (targetEnergy - curEnergy) * 0.12;
+    curBass += (targetBass - curBass) * 0.12;
+
+    root.style.setProperty('--aura-energy', curEnergy.toFixed(3));
+    root.style.setProperty('--aura-bass', curBass.toFixed(3));
+
+    if (active && !reducedMotion.matches) {
+      auraRaf = window.requestAnimationFrame(stepAura);
+    } else {
+      auraRaf = 0;
+    }
+  }
+
+  function ensureAuraRunning() {
+    if (!auraEnabled) {
+      return;
+    }
+    if (wantsPlay && auraMode === 'breath' && !sourceNode && audio && audio.hasAttribute('crossorigin')) {
+      initWebAudioAnalyser();
+    }
+    if (auraRaf === 0) {
+      auraRaf = window.requestAnimationFrame(stepAura);
+    }
+  }
+
+  // ── Media & Metadata ───────────────────────────────────────────────────────
+
   if (stationLogoImg) {
     stationLogoImg.addEventListener('error', () => {
       stationLogoImg.hidden = true;
@@ -209,6 +422,7 @@
       trackArt.src = safeUrl;
     }
     setAmbientBackdrop(safeUrl);
+    extractAuraColorsFromArt(safeUrl);
   }
 
   function applyStatus(isOnline, isLiveDj) {
@@ -249,8 +463,11 @@
     }
     const fallbackArt = safeHttpOrRelativeUrl(station.default_art_url || '');
     const frag = document.createDocumentFragment();
+    const visible = items.slice(0, 8);
 
-    if (items.length === 0) {
+    historyList.classList.toggle('has-more', visible.length > 4);
+
+    if (visible.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'history-empty';
       empty.textContent = 'No recent songs yet.';
@@ -259,7 +476,7 @@
       return;
     }
 
-    for (const entry of items.slice(0, 6)) {
+    for (const entry of visible) {
       const song = (entry && entry.song) || {};
       const title = String(song.title || song.text || 'Untitled track');
       const artist = String(song.artist || station.name || '');
@@ -464,25 +681,31 @@
     }
     playBtn.classList.remove('is-playing', 'is-loading');
     document.body.classList.remove('is-playing');
+    document.body.dataset.playing = 'false';
 
     if (state === 'playing') {
       playBtn.classList.add('is-playing');
       playBtn.setAttribute('aria-pressed', 'true');
       playBtn.setAttribute('aria-label', 'Pause stream');
       document.body.classList.add('is-playing');
+      document.body.dataset.playing = 'true';
       if ('mediaSession' in navigator) {
         navigator.mediaSession.playbackState = 'playing';
       }
+      ensureAuraRunning();
     } else if (state === 'loading') {
       playBtn.classList.add('is-loading');
       playBtn.setAttribute('aria-pressed', 'true');
       playBtn.setAttribute('aria-label', 'Connecting to stream');
+      document.body.dataset.playing = 'true';
+      ensureAuraRunning();
     } else {
       playBtn.setAttribute('aria-pressed', 'false');
       playBtn.setAttribute('aria-label', 'Play stream');
       if ('mediaSession' in navigator) {
         navigator.mediaSession.playbackState = 'paused';
       }
+      stepAura();
     }
   }
 
@@ -532,7 +755,7 @@
     audio.src = cacheBusted;
     audio.load();
 
-    ensureVisualizerRunning();
+    ensureAuraRunning();
 
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.then === 'function') {
@@ -549,7 +772,7 @@
           if (!retriedWithoutCors && audio.hasAttribute('crossorigin')) {
             retriedWithoutCors = true;
             audio.removeAttribute('crossorigin');
-            vizMode = 'fallback';
+            auraMode = 'breath';
             startAudio(url);
             return;
           }
@@ -609,8 +832,8 @@
       if (!retriedWithoutCors && audio.hasAttribute('crossorigin')) {
         retriedWithoutCors = true;
         audio.removeAttribute('crossorigin');
-        vizMode = 'fallback';
-        startAudio(streamUrl);
+        auraMode = 'breath';
+        startAudio(url);
         return;
       }
       scheduleReconnect();
@@ -643,131 +866,6 @@
       navigator.mediaSession.setActionHandler('stop', () => stopAudio());
     } catch {
       // Unsupported
-    }
-  }
-
-  // ── Fine Hairline Audio Visualizer Ribbon ──────────────────────────────────
-
-  function initWebAudioAnalyser() {
-    if (sourceNode || !audio || !audio.hasAttribute('crossorigin')) {
-      return;
-    }
-    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextCtor) {
-      vizMode = 'fallback';
-      return;
-    }
-    try {
-      audioCtx = new AudioContextCtor();
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 128;
-      analyser.smoothingTimeConstant = 0.8;
-      sourceNode = audioCtx.createMediaElementSource(audio);
-      sourceNode.connect(analyser);
-      analyser.connect(audioCtx.destination);
-      freqData = new Uint8Array(analyser.frequencyBinCount);
-      vizMode = 'webaudio';
-    } catch {
-      vizMode = 'fallback';
-    }
-  }
-
-  function getThemeToken(name, fallback) {
-    return getComputedStyle(root).getPropertyValue(name).trim() || fallback;
-  }
-
-  function drawVisualizerFrame() {
-    if (!visualizerCanvas || !visualizerWrap || visualizerWrap.hidden) {
-      vizRaf = 0;
-      return;
-    }
-    const ctx = visualizerCanvas.getContext('2d');
-    if (!ctx) {
-      vizRaf = 0;
-      return;
-    }
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const rect = visualizerCanvas.getBoundingClientRect();
-    const width = Math.max(120, Math.round(rect.width));
-    const height = Math.max(16, Math.round(rect.height));
-
-    if (visualizerCanvas.width !== width * dpr || visualizerCanvas.height !== height * dpr) {
-      visualizerCanvas.width = width * dpr;
-      visualizerCanvas.height = height * dpr;
-    }
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-
-    const bars = isEmbed ? 32 : 52;
-    const barW = 2;
-    const gap = Math.max(2, (width - barW * bars) / Math.max(1, bars - 1));
-    const accent = getThemeToken('--accent', '#e8a849');
-    const barInk = getThemeToken('--viz-bar', 'rgba(244, 243, 239, 0.72)');
-
-    let useLive = false;
-    if (vizMode === 'webaudio' && analyser && freqData && wantsPlay && !audio.paused) {
-      analyser.getByteFrequencyData(freqData);
-      let energy = 0;
-      for (let i = 0; i < freqData.length; i++) {
-        energy += freqData[i];
-      }
-      useLive = energy > 12;
-    }
-
-    vizPhase += wantsPlay && !reducedMotion.matches ? 0.065 : 0.015;
-
-    for (let i = 0; i < bars; i++) {
-      let norm;
-      const envelope = 0.25 + 0.75 * Math.sin((i / (bars - 1)) * Math.PI);
-      if (useLive) {
-        const binIdx = Math.min(freqData.length - 1, Math.floor((i / bars) * (freqData.length * 0.7)));
-        norm = Math.max(0.08, (freqData[binIdx] / 255) * 0.96);
-      } else if (wantsPlay && !reducedMotion.matches) {
-        const w1 = Math.sin(vizPhase * 1.5 + i * 0.31) * 0.28;
-        const w2 = Math.cos(vizPhase * 2.2 - i * 0.19) * 0.22;
-        norm = Math.max(0.1, Math.min(0.95, (0.44 + w1 + w2) * envelope));
-      } else {
-        // Delicate refined acoustic waveform resting state (Braun/TE broadcast meter feel)
-        const crest = Math.abs(Math.sin(i * 0.27 + 0.6)) * 0.56 + Math.abs(Math.cos(i * 0.16)) * 0.3;
-        norm = Math.max(0.14, crest * envelope * 0.88);
-      }
-
-      const barH = Math.max(3, Math.round(norm * (height - 2)));
-      const x = i * (barW + gap);
-      const y = (height - barH) / 2;
-
-      const isAccentZone = i >= Math.floor(bars * 0.18) && i <= Math.floor(bars * 0.34);
-      ctx.fillStyle = isAccentZone ? accent : barInk;
-      ctx.globalAlpha = wantsPlay ? 0.92 : isAccentZone ? 0.72 : 0.44;
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(x, y, barW, barH, 1.5);
-      } else {
-        ctx.rect(x, y, barW, barH);
-      }
-      ctx.fill();
-    }
-
-    ctx.globalAlpha = 1;
-
-    if (!document.hidden && !reducedMotion.matches && wantsPlay) {
-      vizRaf = window.requestAnimationFrame(drawVisualizerFrame);
-    } else {
-      vizRaf = 0;
-    }
-  }
-
-  function ensureVisualizerRunning() {
-    if (!visualizerCanvas || !visualizerWrap || visualizerWrap.hidden) {
-      return;
-    }
-    if (wantsPlay && vizMode === 'fallback' && !sourceNode && audio && audio.hasAttribute('crossorigin')) {
-      initWebAudioAnalyser();
-    }
-    if (vizRaf === 0) {
-      vizRaf = window.requestAnimationFrame(drawVisualizerFrame);
     }
   }
 
@@ -951,11 +1049,12 @@
     }
     if (typeof patch.accent_color === 'string' && /^#[0-9a-fA-F]{6}$/.test(patch.accent_color)) {
       root.style.setProperty('--accent', patch.accent_color);
-      drawVisualizerFrame();
+      if (!currentArtUrl) {
+        applyFallbackAuraColors();
+      }
     }
     if (typeof patch.theme === 'string' && ['dark', 'light', 'auto'].includes(patch.theme)) {
       root.dataset.theme = patch.theme;
-      drawVisualizerFrame();
     }
     if (typeof patch.tagline === 'string' && stationTagline) {
       stationTagline.textContent = patch.tagline;
@@ -965,10 +1064,11 @@
       customFooter.textContent = patch.custom_footer;
       customFooter.hidden = patch.custom_footer.trim() === '';
     }
-    if (typeof patch.show_visualizer === 'boolean' && visualizerWrap) {
-      visualizerWrap.hidden = !patch.show_visualizer;
-      if (patch.show_visualizer) {
-        drawVisualizerFrame();
+    if (typeof patch.show_visualizer === 'boolean') {
+      auraEnabled = patch.show_visualizer;
+      root.dataset.aura = auraEnabled ? 'on' : 'off';
+      if (auraEnabled) {
+        ensureAuraRunning();
       }
     }
     if (typeof patch.show_history === 'boolean' && historyPanel) {
@@ -988,19 +1088,13 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopPolling();
-      if (vizRaf) {
-        window.cancelAnimationFrame(vizRaf);
-        vizRaf = 0;
+      if (auraRaf) {
+        window.cancelAnimationFrame(auraRaf);
+        auraRaf = 0;
       }
     } else {
       startPolling();
-      drawVisualizerFrame();
-    }
-  });
-
-  window.addEventListener('resize', () => {
-    if (vizRaf === 0) {
-      drawVisualizerFrame();
+      ensureAuraRunning();
     }
   });
 
@@ -1010,8 +1104,8 @@
     if (sleepInterval !== null) {
       window.clearInterval(sleepInterval);
     }
-    if (vizRaf) {
-      window.cancelAnimationFrame(vizRaf);
+    if (auraRaf) {
+      window.cancelAnimationFrame(auraRaf);
     }
   });
 
@@ -1019,7 +1113,19 @@
   if (branding.accent_color && /^#[0-9a-fA-F]{6}$/.test(branding.accent_color)) {
     root.style.setProperty('--accent', branding.accent_color);
   }
+  applyFallbackAuraColors();
+  const initialArt = safeHttpOrRelativeUrl(station.default_art_url || '');
+  if (initialArt) {
+    extractAuraColorsFromArt(initialArt);
+  }
   syncVolumeUI();
-  drawVisualizerFrame();
+  if (demoPlaying) {
+    setPlayState('playing');
+    root.style.setProperty('--aura-energy', '0.86');
+    root.style.setProperty('--aura-bass', '0.78');
+  } else {
+    root.style.setProperty('--aura-energy', '0.22');
+    root.style.setProperty('--aura-bass', '0.14');
+  }
   startPolling();
 })();

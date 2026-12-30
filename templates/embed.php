@@ -42,7 +42,7 @@ $assetVer = static function (string $file): string {
 $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' : 'light dark');
 ?>
 <!doctype html>
-<html lang="en" data-theme="<?= $e($theme) ?>" data-mode="embed" style="--accent: <?= $e($accentColor) ?>;">
+<html lang="en" data-theme="<?= $e($theme) ?>" data-mode="embed" data-aura="<?= $showVisualizer ? 'on' : 'off' ?>" style="--accent: <?= $e($accentColor) ?>;">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -61,18 +61,25 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
     </div>
 
     <div class="embed-inner">
-      <div class="embed-art-wrap">
-        <img
-          src="<?= $e($defaultArtUrl) ?>"
-          alt="Album artwork"
-          class="embed-art<?= $defaultArtUrl === '' ? ' is-empty' : '' ?>"
-          id="track-art"
-          width="104"
-          height="104"
-          decoding="async"
-        >
-        <div class="art-placeholder" id="art-placeholder" aria-hidden="true"<?= $defaultArtUrl !== '' ? ' hidden' : '' ?>>
-          <svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="17.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+      <div class="embed-art-stage">
+        <div class="artwork-aura is-embed" id="artwork-aura" aria-hidden="true">
+          <span class="aura-orb aura-orb-1"></span>
+          <span class="aura-orb aura-orb-2"></span>
+          <span class="aura-orb aura-orb-3"></span>
+        </div>
+        <div class="embed-art-wrap">
+          <img
+            src="<?= $e($defaultArtUrl) ?>"
+            alt="Album artwork"
+            class="embed-art<?= $defaultArtUrl === '' ? ' is-empty' : '' ?>"
+            id="track-art"
+            width="104"
+            height="104"
+            decoding="async"
+          >
+          <div class="art-placeholder" id="art-placeholder" aria-hidden="true"<?= $defaultArtUrl !== '' ? ' hidden' : '' ?>>
+            <svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="17.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+          </div>
         </div>
       </div>
 
@@ -93,24 +100,22 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
 
         <h1 class="embed-track-title" id="track-title">Connecting to stream…</h1>
         <p class="embed-track-artist" id="track-artist"><?= $e($stationName) ?></p>
-
-        <div class="embed-viz-wrap" id="visualizer-wrap"<?= $showVisualizer ? '' : ' hidden' ?> aria-hidden="true">
-          <canvas id="visualizer-canvas" class="embed-viz-canvas" width="260" height="18"></canvas>
-        </div>
       </div>
 
       <div class="embed-controls">
-        <button
-          type="button"
-          class="hero-play-btn is-embed"
-          id="play-btn"
-          aria-label="Play stream"
-          aria-pressed="false"
-        >
-          <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.25.67l10.5-6.8a.8.8 0 0 0 0-1.34L9.25 4.53A.8.8 0 0 0 8 5.2Z" fill="currentColor"/></svg>
-          <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/></svg>
-          <span class="spinner" aria-hidden="true"></span>
-        </button>
+        <div class="play-halo-wrap is-embed">
+          <button
+            type="button"
+            class="hero-play-btn is-embed"
+            id="play-btn"
+            aria-label="Play stream"
+            aria-pressed="false"
+          >
+            <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.25.67l10.5-6.8a.8.8 0 0 0 0-1.34L9.25 4.53A.8.8 0 0 0 8 5.2Z" fill="currentColor"/></svg>
+            <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/></svg>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+        </div>
 
         <div class="embed-aux">
           <button

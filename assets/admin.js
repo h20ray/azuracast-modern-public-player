@@ -21,6 +21,8 @@
   const toggleSleep = document.getElementById('toggle-sleep');
 
   const logoDropzone = document.getElementById('logo-dropzone');
+  const logoUploadForm = document.getElementById('logo-upload-form');
+  const logoUploadSubmit = document.getElementById('logo-upload-submit');
   const logoFileInput = document.getElementById('logo-file-input');
   const logoFileName = document.getElementById('logo-file-name');
   const logoFileError = document.getElementById('logo-file-error');
@@ -37,6 +39,7 @@
   const resetDialog = document.getElementById('reset-dialog');
 
   let previewObjectUrl = null;
+  let isUploadingLogo = false;
 
   // Station switcher
   if (switcher) {
@@ -57,7 +60,7 @@
     });
   }
 
-  function handleLogoFile(file) {
+  function handleLogoFile(file, autoSubmit = false) {
     if (logoFileError) {
       logoFileError.hidden = true;
       logoFileError.textContent = '';
@@ -71,20 +74,27 @@
         logoFileError.hidden = false;
       }
       if (logoFileName) {
-        logoFileName.textContent = 'Drop an image or browse';
+        logoFileName.textContent = 'Drop or browse — saves automatically';
       }
       if (logoFileInput) {
         logoFileInput.value = '';
       }
       return;
     }
-    if (logoFileName) {
-      logoFileName.textContent = file.name;
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) && !/\.(png|jpe?g|webp|svg)$/i.test(file.name)) {
+      if (logoFileError) {
+        logoFileError.textContent = 'Please choose a PNG, JPG, WebP, or SVG image.';
+        logoFileError.hidden = false;
+      }
+      if (logoFileInput) {
+        logoFileInput.value = '';
+      }
+      return;
     }
     if (previewObjectUrl) {
       URL.revokeObjectURL(previewObjectUrl);
     }
-    if (logoPreviewImg && /^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) {
+    if (logoPreviewImg) {
       previewObjectUrl = URL.createObjectURL(file);
       logoPreviewImg.src = previewObjectUrl;
       logoPreviewImg.hidden = false;
@@ -92,11 +102,50 @@
         logoMonogram.hidden = true;
       }
     }
+    if (autoSubmit && logoUploadForm && !isUploadingLogo) {
+      isUploadingLogo = true;
+      if (logoFileName) {
+        logoFileName.textContent = `Uploading ${file.name}…`;
+      }
+      if (logoUploadSubmit) {
+        logoUploadSubmit.disabled = true;
+        logoUploadSubmit.textContent = 'Uploading…';
+      }
+      window.setTimeout(() => logoUploadForm.submit(), 80);
+    } else if (logoFileName) {
+      logoFileName.textContent = file.name;
+    }
+  }
+
+  if (logoUploadForm) {
+    logoUploadForm.addEventListener('submit', (e) => {
+      const file = logoFileInput && logoFileInput.files && logoFileInput.files[0];
+      if (!file) {
+        e.preventDefault();
+        if (logoFileError) {
+          logoFileError.textContent = 'Please choose an image file first.';
+          logoFileError.hidden = false;
+        }
+        return;
+      }
+      if (isUploadingLogo) {
+        e.preventDefault();
+        return;
+      }
+      isUploadingLogo = true;
+      if (logoFileName) {
+        logoFileName.textContent = `Uploading ${file.name}…`;
+      }
+      if (logoUploadSubmit) {
+        logoUploadSubmit.disabled = true;
+        logoUploadSubmit.textContent = 'Uploading…';
+      }
+    });
   }
 
   if (logoFileInput) {
     logoFileInput.addEventListener('change', () => {
-      handleLogoFile(logoFileInput.files && logoFileInput.files[0]);
+      handleLogoFile(logoFileInput.files && logoFileInput.files[0], true);
     });
   }
 
@@ -117,7 +166,7 @@
       const files = e.dataTransfer && e.dataTransfer.files;
       if (files && files.length > 0) {
         logoFileInput.files = files;
-        handleLogoFile(files[0]);
+        handleLogoFile(files[0], true);
       }
     });
   }

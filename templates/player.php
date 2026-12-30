@@ -100,7 +100,7 @@ $assetVer = static function (string $file): string {
 $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' : 'light dark');
 ?>
 <!doctype html>
-<html lang="en" data-theme="<?= $e($theme) ?>" data-mode="full" style="--accent: <?= $e($accentColor) ?>;">
+<html lang="en" data-theme="<?= $e($theme) ?>" data-mode="full" data-aura="<?= $showVisualizer ? 'on' : 'off' ?>" style="--accent: <?= $e($accentColor) ?>;">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -181,20 +181,27 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
 
     <!-- Asymmetric Editorial Broadcast Stage -->
     <main id="main-player" class="broadcast-stage<?= $showHistory ? '' : ' is-centered' ?>">
-      <!-- Left: Museum-Framed Hero Artwork -->
+      <!-- Left: Museum-Framed Hero Artwork + Audio-Reactive Ambient Aura -->
       <div class="artwork-column">
-        <div class="artwork-pedestal" id="art-frame">
-          <img
-            src="<?= $e($defaultArtUrl) ?>"
-            alt="Album artwork"
-            class="artwork-img<?= $defaultArtUrl === '' ? ' is-empty' : '' ?>"
-            id="track-art"
-            width="600"
-            height="600"
-            decoding="async"
-          >
-          <div class="art-placeholder" id="art-placeholder" aria-hidden="true"<?= $defaultArtUrl !== '' ? ' hidden' : '' ?>>
-            <svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.35"/><circle cx="17.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="1.35"/></svg>
+        <div class="artwork-stage">
+          <div class="artwork-aura" id="artwork-aura" aria-hidden="true">
+            <span class="aura-orb aura-orb-1"></span>
+            <span class="aura-orb aura-orb-2"></span>
+            <span class="aura-orb aura-orb-3"></span>
+          </div>
+          <div class="artwork-pedestal" id="art-frame">
+            <img
+              src="<?= $e($defaultArtUrl) ?>"
+              alt="Album artwork"
+              class="artwork-img<?= $defaultArtUrl === '' ? ' is-empty' : '' ?>"
+              id="track-art"
+              width="600"
+              height="600"
+              decoding="async"
+            >
+            <div class="art-placeholder" id="art-placeholder" aria-hidden="true"<?= $defaultArtUrl !== '' ? ' hidden' : '' ?>>
+              <svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.35"/><circle cx="17.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="1.35"/></svg>
+            </div>
           </div>
         </div>
       </div>
@@ -216,17 +223,19 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
 
         <!-- Sculpted Borderless Transport -->
         <div class="transport-bar">
-          <button
-            type="button"
-            class="hero-play-btn"
-            id="play-btn"
-            aria-label="Play stream"
-            aria-pressed="false"
-          >
-            <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.25.67l10.5-6.8a.8.8 0 0 0 0-1.34L9.25 4.53A.8.8 0 0 0 8 5.2Z" fill="currentColor"/></svg>
-            <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/></svg>
-            <span class="spinner" aria-hidden="true"></span>
-          </button>
+          <div class="play-halo-wrap">
+            <button
+              type="button"
+              class="hero-play-btn"
+              id="play-btn"
+              aria-label="Play stream"
+              aria-pressed="false"
+            >
+              <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.25.67l10.5-6.8a.8.8 0 0 0 0-1.34L9.25 4.53A.8.8 0 0 0 8 5.2Z" fill="currentColor"/></svg>
+              <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/></svg>
+              <span class="spinner" aria-hidden="true"></span>
+            </button>
+          </div>
 
           <div class="transport-aux">
             <button
@@ -288,11 +297,6 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
         </div>
 
         <p class="playback-feedback" id="playback-feedback" role="status" aria-live="polite"></p>
-
-        <!-- Fine Hairline Visualizer Ribbon -->
-        <div class="visualizer-ribbon" id="visualizer-wrap"<?= $showVisualizer ? '' : ' hidden' ?> aria-hidden="true">
-          <canvas id="visualizer-canvas" class="visualizer-canvas" width="520" height="36"></canvas>
-        </div>
 
         <!-- Unboxed Recently Played Shelf -->
         <aside class="history-shelf" id="history-panel" aria-labelledby="history-heading"<?= $showHistory ? '' : ' hidden' ?>>

@@ -6,14 +6,14 @@ A zero-dependency, open-source plugin for **AzuraCast 0.24.x** that adds a borde
 
 ## Features
 
-- **Elevated Editorial Design (v2.0.0)** — Apple Music / NTS Radio / Dieter Rams-inspired **borderless tonal surface hierarchy** (no harsh wireframe boxes), tight editorial display typography, warm studio amber default accent (`#e8a849`), and a crisp warm gallery **light mode** alongside dark and `auto` themes.
+- **Elevated Editorial Design (v2.1.0)** — Apple Music / NTS Radio / Dieter Rams-inspired **borderless tonal surface hierarchy** (no harsh wireframe boxes), tight editorial display typography, warm studio amber default accent (`#e8a849`), and a crisp warm gallery **light mode** alongside dark and `auto` themes.
 - **Ambient Artwork Mesh & Film Grain** — full-bleed multi-layer blurred album-art backdrop that smoothly cross-fades on track change, finished with an ultra-subtle film grain overlay to eliminate gradient banding.
 - **Automatic AzuraCast Sidebar Integration** — hooks `App\Event\BuildView` to inject `panel-nav.js` (SPA-safe via `MutationObserver` and history hooks) so **Modern Player** (`/play/{station}`) and **Player Customizer** (`/play-admin/{id}`) appear right inside each station's **Public Pages** submenu and Station Overview card, plus a one-click **Modern Player** shortcut in the Admin/Dashboard sidebar.
 - **Modern Public Player (`/play/{station}`)** — asymmetric broadcast stage with museum-framed hero artwork, subtle play/pause scale transition, sculpted borderless transport, and responsive mobile layout.
 - **Compact Embed Widget (`/play/{station}/embed` or `?embed=1`)** — sleek horizontal borderless card ready for `<iframe>` embeds on websites, portals, and sidebars.
 - **Built-in Admin Customizer Studio (`/play-admin`)** — matte obsidian split-pane studio protected by AzuraCast authentication (`administer settings` permission), featuring curated accent color swatches (plus synced hex/color picker), segmented `Dark / Light / Auto` theme control, drag-and-drop logo zone, and a floating **device-framed Live Preview** (`Desktop` / `Mobile` / `Embed`) with instant same-origin sync and one-click embed snippet copying.
-- **Logo Upload & Branding** — upload station logos (`PNG`, `JPG`, `WEBP`, `SVG`, max 2 MB) or link an external logo URL, set taglines, accent color, theme, toggles, social links (`Instagram`, `TikTok`, `WhatsApp`, `YouTube`, `X`, `Website`), and custom footer text.
-- **Canvas Audio Visualizer** — slender hairline real-time bar visualizer using Web Audio `AnalyserNode`, with graceful fallback animation when CORS or browser policy restricts element capture so playback never breaks.
+- **Logo Upload & Branding** — instant auto-upload logo dropzone (`PNG`, `JPG`, `WEBP`, `SVG`, max 2 MB — drop or pick a file and it uploads immediately with live preview) or link an external logo URL, set taglines, accent color, theme, toggles, social links (`Instagram`, `TikTok`, `WhatsApp`, `YouTube`, `X`, `Website`), and custom footer text.
+- **Ambient Audio Aura & Luminous Play Halo** — Apple Intelligence / Gemini Live-inspired reactive lighting behind the hero artwork, embed cover, and Play/Pause button, dynamically colored from the live album art via offscreen sampling. Uses Web Audio `AnalyserNode` for bass/energy response, falls back smoothly to an organic multi-sine breathing glow when CORS restricts Web Audio, and honors `prefers-reduced-motion`.
 - **Sleep Timer with Fade-Out** — preset durations (`15`, `30`, `45`, `60` minutes) with live countdown and smooth volume fade-out before pausing.
 - **Recently Played History** — quiet tonal shelf displaying recent tracks with square HD thumbnails, artist/title, and tabular relative timestamps.
 - **Media Session API** — rich track metadata and play/pause controls on mobile lock screens, Bluetooth headsets, and CarPlay.
@@ -109,7 +109,7 @@ Once enabled, the plugin automatically hooks `App\Event\BuildView` to load `/pla
 1. Sign in to AzuraCast with an account that has the **`administer settings`** permission.
 2. Click **Modern Player** / **Player Customizer** in the AzuraCast sidebar, or navigate directly to **`/play-admin`**.
 3. In the left inspector panel:
-   - Upload a station logo (max 2 MB: `PNG`, `JPG`, `WEBP`, or `SVG`) via the dropzone or provide an external logo URL.
+   - Drop or pick a station logo (max 2 MB: `PNG`, `JPG`, `WEBP`, or `SVG`) in the **instant auto-upload logo dropzone** — it previews and uploads to the server immediately — or provide an external logo URL.
    - Edit the tagline, choose a curated accent color swatch (default warm studio amber `#e8a849`) or use the synced hex/color picker, pick `Dark / Light / Auto` via the segmented control, adjust feature toggles, social links, and custom footer.
    - Click **Save** to persist changes atomically to `stations.json` (or **Reset to Default** to revert).
 4. In the right stage:
@@ -168,9 +168,9 @@ find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 php tests/run_tests.php
 ```
 
-### Upgrading from v1.x to v2.0.0
+### Upgrading from v1.x / v2.0.x to v2.1.0
 
-No `docker-compose.override.yml` changes are required when upgrading from `v1.x`. Pull the latest release and reload PHP-FPM inside the container:
+No `docker-compose.override.yml` changes are required. Pull the latest release and reload PHP-FPM inside the container:
 
 ```bash
 cd /var/azuracast/plugins/modern-public-player

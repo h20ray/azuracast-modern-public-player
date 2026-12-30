@@ -211,12 +211,11 @@ if ($initials === '') {
                 name="logo"
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
                 class="visually-hidden"
-                required
               >
-              <span class="dropzone-caption" id="logo-file-name">Drop an image or browse</span>
+              <span class="dropzone-caption" id="logo-file-name">Drop or browse — saves automatically</span>
               <div class="upload-actions">
                 <label for="logo-file-input" class="btn-tonal browse-btn">Browse…</label>
-                <button type="submit" class="btn-tonal is-primary-tonal">Upload</button>
+                <button type="submit" class="btn-tonal is-primary-tonal" id="logo-upload-submit">Upload</button>
               </div>
               <p class="field-error" id="logo-file-error" role="alert" hidden></p>
             </form>
@@ -343,8 +342,8 @@ if ($initials === '') {
           <div class="switch-group">
             <label class="switch-row" for="toggle-visualizer">
               <span class="switch-text">
-                <strong>Spectrum Visualizer</strong>
-                <small>Fine animated bars with safe CORS fallback</small>
+                <strong>Ambient Audio Aura</strong>
+                <small>Luminous album-art &amp; play halo reactive to audio</small>
               </span>
               <input type="checkbox" id="toggle-visualizer" name="show_visualizer" value="1" role="switch" class="studio-switch"<?= $showVisualizer ? ' checked' : '' ?>>
             </label>
