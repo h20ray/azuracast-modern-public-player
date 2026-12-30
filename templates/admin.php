@@ -95,6 +95,11 @@ $embedUrl = $safeUrl($urls['embed'] ?? '#');
 $dashboardUrl = $safeUrl($urls['dashboard'] ?? '/');
 $switchBase = $safeUrl($urls['switch_base'] ?? '/play-admin/') ?: '/play-admin/';
 $assetsBaseSafe = rtrim($safeUrl($assetsBase ?? '/play-assets') ?: '/play-assets', '/');
+$assetVer = static function (string $file): string {
+    $path = dirname(__DIR__) . '/assets/' . $file;
+    $mtime = is_file($path) ? @filemtime($path) : false;
+    return $mtime !== false ? ('?v=' . $mtime) : '';
+};
 $csrf = (string) ($csrfToken ?? '');
 
 $flashType = is_array($flash) ? ((string) ($flash['type'] ?? 'success')) : '';
@@ -123,7 +128,7 @@ if ($initials === '') {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Player Studio — <?= $e($selectedName) ?></title>
-  <link rel="stylesheet" href="<?= $e($assetsBaseSafe . '/admin.css') ?>">
+  <link rel="stylesheet" href="<?= $e($assetsBaseSafe . '/admin.css' . $assetVer('admin.css')) ?>">
 </head>
 <body>
   <a href="#customizer-main" class="skip-link visually-hidden">Skip to studio</a>
@@ -500,6 +505,6 @@ if ($initials === '') {
     </div>
   </dialog>
 
-  <script src="<?= $e($assetsBaseSafe . '/admin.js') ?>" defer></script>
+  <script src="<?= $e($assetsBaseSafe . '/admin.js' . $assetVer('admin.js')) ?>" defer></script>
 </body>
 </html>

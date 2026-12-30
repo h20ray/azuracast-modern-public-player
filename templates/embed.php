@@ -34,6 +34,11 @@ $showListeners = (bool) ($branding['show_listeners'] ?? true);
 $defaultArtUrl = $safeUrl($station['default_art_url'] ?? '');
 $publicUrlSafe = $safeUrl($station['public_url'] ?? '') ?: $safeUrl($pageUrl ?? '');
 $assetsBaseSafe = rtrim($safeUrl($assetsBase ?? '/play-assets') ?: '/play-assets', '/');
+$assetVer = static function (string $file): string {
+    $path = dirname(__DIR__) . '/assets/' . $file;
+    $mtime = is_file($path) ? @filemtime($path) : false;
+    return $mtime !== false ? ('?v=' . $mtime) : '';
+};
 $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' : 'light dark');
 ?>
 <!doctype html>
@@ -43,7 +48,7 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="<?= $e($themeMetaContent) ?>">
   <title><?= $e($pageTitle ?? ($stationName . ' — Embed Player')) ?></title>
-  <link rel="stylesheet" href="<?= $e($assetsBaseSafe . '/player.css') ?>">
+  <link rel="stylesheet" href="<?= $e($assetsBaseSafe . '/player.css' . $assetVer('player.css')) ?>">
   <script type="application/json" id="player-bootstrap"><?= $bootstrapJson ?></script>
 </head>
 <body class="embed-body">
@@ -140,6 +145,6 @@ $themeMetaContent = $theme === 'light' ? 'light' : ($theme === 'dark' ? 'dark' :
   </main>
 
   <audio id="radio-audio" preload="none" crossorigin="anonymous"></audio>
-  <script src="<?= $e($assetsBaseSafe . '/player.js') ?>" defer></script>
+  <script src="<?= $e($assetsBaseSafe . '/player.js' . $assetVer('player.js')) ?>" defer></script>
 </body>
 </html>
