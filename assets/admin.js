@@ -1,5 +1,5 @@
-/* Modern Public Player — Admin Customizer Studio Script
- * Live same-origin preview sync, color/hex sync, ARIA tabs, copy helpers, reset modal.
+/* Modern Public Player — v2.0.0 Admin Customizer Studio Script
+ * Swatch presets, segmented theme control, drag-drop logo preview, Desktop/Mobile/Embed tabs.
  */
 (() => {
   'use strict';
@@ -9,9 +9,9 @@
   const form = document.getElementById('settings-form');
   const unsavedPill = document.getElementById('unsaved-pill');
 
+  const swatches = Array.from(document.querySelectorAll('.accent-swatch'));
   const accentPicker = document.getElementById('field-accent-picker');
   const accentHex = document.getElementById('field-accent-hex');
-  const themeSelect = document.getElementById('field-theme');
   const taglineInput = document.getElementById('field-tagline');
   const footerInput = document.getElementById('field-footer');
 
@@ -20,15 +20,17 @@
   const toggleListeners = document.getElementById('toggle-listeners');
   const toggleSleep = document.getElementById('toggle-sleep');
 
+  const logoDropzone = document.getElementById('logo-dropzone');
   const logoFileInput = document.getElementById('logo-file-input');
+  const logoFileName = document.getElementById('logo-file-name');
   const logoFileError = document.getElementById('logo-file-error');
   const logoPreviewImg = document.getElementById('logo-preview-img');
   const logoMonogram = document.getElementById('logo-monogram');
 
   const previewIframe = document.getElementById('live-preview-iframe');
-  const previewWrap = document.getElementById('preview-frame-wrap');
+  const previewShell = document.getElementById('preview-frame-shell');
   const reloadPreviewBtn = document.getElementById('reload-preview-btn');
-  const previewTabs = Array.from(document.querySelectorAll('.preview-tab'));
+  const deviceTabs = Array.from(document.querySelectorAll('.device-tab'));
 
   const copyFeedback = document.getElementById('admin-copy-feedback');
   const resetBtn = document.getElementById('open-reset-btn');
@@ -36,7 +38,7 @@
 
   let previewObjectUrl = null;
 
-  // Station switcher navigation
+  // Station switcher
   if (switcher) {
     switcher.addEventListener('change', () => {
       const base = switcher.dataset.switchBase || '/play-admin/';
@@ -45,7 +47,7 @@
     });
   }
 
-  // Logo image error fallback
+  // Logo fallback + drag/drop + local preview
   if (logoPreviewImg) {
     logoPreviewImg.addEventListener('error', () => {
       logoPreviewImg.hidden = true;
@@ -55,36 +57,67 @@
     });
   }
 
-  // File upload client-side size check & instant local preview
+  function handleLogoFile(file) {
+    if (logoFileError) {
+      logoFileError.hidden = true;
+      logoFileError.textContent = '';
+    }
+    if (!file) {
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      if (logoFileError) {
+        logoFileError.textContent = 'File exceeds 2 MB limit.';
+        logoFileError.hidden = false;
+      }
+      if (logoFileName) {
+        logoFileName.textContent = 'Drop an image or browse';
+      }
+      if (logoFileInput) {
+        logoFileInput.value = '';
+      }
+      return;
+    }
+    if (logoFileName) {
+      logoFileName.textContent = file.name;
+    }
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+    }
+    if (logoPreviewImg && /^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) {
+      previewObjectUrl = URL.createObjectURL(file);
+      logoPreviewImg.src = previewObjectUrl;
+      logoPreviewImg.hidden = false;
+      if (logoMonogram) {
+        logoMonogram.hidden = true;
+      }
+    }
+  }
+
   if (logoFileInput) {
     logoFileInput.addEventListener('change', () => {
-      const file = logoFileInput.files && logoFileInput.files[0];
-      if (logoFileError) {
-        logoFileError.hidden = true;
-        logoFileError.textContent = '';
-      }
-      if (!file) {
-        return;
-      }
-      const maxBytes = 2 * 1024 * 1024;
-      if (file.size > maxBytes) {
-        if (logoFileError) {
-          logoFileError.textContent = 'File exceeds 2 MB limit. Please choose a smaller logo.';
-          logoFileError.hidden = false;
-        }
-        logoFileInput.value = '';
-        return;
-      }
-      if (previewObjectUrl) {
-        URL.revokeObjectURL(previewObjectUrl);
-      }
-      if (logoPreviewImg && /^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) {
-        previewObjectUrl = URL.createObjectURL(file);
-        logoPreviewImg.src = previewObjectUrl;
-        logoPreviewImg.hidden = false;
-        if (logoMonogram) {
-          logoMonogram.hidden = true;
-        }
+      handleLogoFile(logoFileInput.files && logoFileInput.files[0]);
+    });
+  }
+
+  if (logoDropzone && logoFileInput) {
+    ['dragenter', 'dragover'].forEach((evt) => {
+      logoDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        logoDropzone.classList.add('is-dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      logoDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        logoDropzone.classList.remove('is-dragover');
+      });
+    });
+    logoDropzone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length > 0) {
+        logoFileInput.files = files;
+        handleLogoFile(files[0]);
       }
     });
   }
@@ -95,12 +128,26 @@
     }
   });
 
-  // Live same-origin preview sync (no cross-origin postMessage)
+  // Live same-origin preview sync
+  function getSelectedTheme() {
+    const checked = document.querySelector('input[name="theme"]:checked');
+    return checked ? checked.value : 'dark';
+  }
+
+  function syncSwatchState(hex) {
+    const normalized = hex.toLowerCase();
+    for (const btn of swatches) {
+      const match = (btn.dataset.swatchHex || '').toLowerCase() === normalized;
+      btn.classList.toggle('is-selected', match);
+      btn.setAttribute('aria-pressed', String(match));
+    }
+  }
+
   function collectLivePatch() {
     const hex = accentHex ? accentHex.value.trim().toLowerCase() : '';
     return {
       accent_color: /^#[0-9a-f]{6}$/.test(hex) ? hex : undefined,
-      theme: themeSelect ? themeSelect.value : undefined,
+      theme: getSelectedTheme(),
       tagline: taglineInput ? taglineInput.value : undefined,
       custom_footer: footerInput ? footerInput.value : undefined,
       show_visualizer: toggleVisualizer ? toggleVisualizer.checked : undefined,
@@ -114,6 +161,7 @@
     const patch = collectLivePatch();
     if (patch.accent_color) {
       root.style.setProperty('--accent', patch.accent_color);
+      syncSwatchState(patch.accent_color);
     }
     if (!previewIframe) {
       return;
@@ -124,7 +172,7 @@
         win.__mppApplyPreview(patch);
       }
     } catch {
-      // Ignore if iframe is still loading or blocked by origin
+      // Ignore while loading
     }
   }
 
@@ -134,10 +182,32 @@
     }
   }
 
-  // Accent color picker <-> hex input sync
+  function applyAccentColor(hex) {
+    const normalized = hex.toLowerCase();
+    if (accentPicker) {
+      accentPicker.value = normalized;
+    }
+    if (accentHex) {
+      accentHex.value = normalized;
+    }
+    syncSwatchState(normalized);
+    markDirty();
+    pushLivePreview();
+  }
+
+  swatches.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const hex = btn.dataset.swatchHex || '';
+      if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+        applyAccentColor(hex);
+      }
+    });
+  });
+
   if (accentPicker && accentHex) {
     accentPicker.addEventListener('input', () => {
       accentHex.value = accentPicker.value.toLowerCase();
+      syncSwatchState(accentHex.value);
       markDirty();
       pushLivePreview();
     });
@@ -145,16 +215,16 @@
       const val = accentHex.value.trim();
       if (/^#[0-9a-fA-F]{6}$/.test(val)) {
         accentPicker.value = val.toLowerCase();
+        syncSwatchState(val);
         pushLivePreview();
       }
       markDirty();
     });
   }
 
-  // Bind live preview listeners to form controls
   if (form) {
-    form.addEventListener('input', (event) => {
-      if (event.target !== accentHex && event.target !== accentPicker) {
+    form.addEventListener('input', (e) => {
+      if (e.target !== accentHex && e.target !== accentPicker) {
         markDirty();
         pushLivePreview();
       }
@@ -181,22 +251,22 @@
     });
   }
 
-  // ARIA Preview Mode Tabs
+  // Desktop / Mobile / Embed ARIA Device Tabs
   function activateTab(tab, focusIt = false) {
-    const mode = tab.dataset.previewMode === 'embed' ? 'embed' : 'full';
+    const mode = tab.dataset.previewMode || 'desktop';
     const src = tab.dataset.previewSrc || '';
 
-    for (const t of previewTabs) {
+    for (const t of deviceTabs) {
       const active = t === tab;
       t.classList.toggle('is-active', active);
       t.setAttribute('aria-selected', String(active));
       t.tabIndex = active ? 0 : -1;
     }
 
-    if (previewWrap) {
-      previewWrap.classList.toggle('is-embed', mode === 'embed');
-      previewWrap.classList.toggle('is-full', mode === 'full');
-      previewWrap.setAttribute('aria-labelledby', tab.id);
+    if (previewShell) {
+      previewShell.classList.remove('is-desktop', 'is-mobile', 'is-embed');
+      previewShell.classList.add(`is-${mode}`);
+      previewShell.setAttribute('aria-labelledby', tab.id);
     }
 
     if (previewIframe && src && previewIframe.getAttribute('src') !== src) {
@@ -208,25 +278,25 @@
     }
   }
 
-  previewTabs.forEach((tab, index) => {
+  deviceTabs.forEach((tab, index) => {
     tab.addEventListener('click', () => activateTab(tab));
     tab.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         const dir = e.key === 'ArrowRight' ? 1 : -1;
-        const nextIdx = (index + dir + previewTabs.length) % previewTabs.length;
-        activateTab(previewTabs[nextIdx], true);
+        const nextIdx = (index + dir + deviceTabs.length) % deviceTabs.length;
+        activateTab(deviceTabs[nextIdx], true);
       } else if (e.key === 'Home') {
         e.preventDefault();
-        activateTab(previewTabs[0], true);
+        activateTab(deviceTabs[0], true);
       } else if (e.key === 'End') {
         e.preventDefault();
-        activateTab(previewTabs[previewTabs.length - 1], true);
+        activateTab(deviceTabs[deviceTabs.length - 1], true);
       }
     });
   });
 
-  // Copy buttons
+  // Copy helpers
   document.querySelectorAll('.copy-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const target = document.getElementById(btn.dataset.copyTarget);
@@ -241,17 +311,19 @@
         document.execCommand('copy');
       }
       if (copyFeedback) {
-        copyFeedback.textContent = 'Copied to clipboard!';
+        copyFeedback.hidden = false;
+        copyFeedback.textContent = 'Copied to clipboard';
         window.setTimeout(() => {
-          if (copyFeedback.textContent === 'Copied to clipboard!') {
+          if (copyFeedback.textContent === 'Copied to clipboard') {
             copyFeedback.textContent = '';
+            copyFeedback.hidden = true;
           }
-        }, 2200);
+        }, 2000);
       }
     });
   });
 
-  // Native Reset confirmation dialog (with Safari closedby fallback)
+  // Reset confirmation dialog
   if (resetBtn && resetDialog) {
     resetDialog.addEventListener('close', () => {
       resetDialog.returnValue = '';
@@ -271,8 +343,6 @@
         }
       });
     }
-    resetBtn.addEventListener('click', () => {
-      resetDialog.showModal();
-    });
+    resetBtn.addEventListener('click', () => resetDialog.showModal());
   }
 })();

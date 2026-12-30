@@ -14,7 +14,7 @@ final class BrandingStore
 {
     public const string DEFAULT_DATA_DIR = '/var/azuracast/storage/uploads/modern-public-player';
 
-    public const string DEFAULT_ACCENT_COLOR = '#6366f1';
+    public const string DEFAULT_ACCENT_COLOR = '#e8a849';
 
     public const string DEFAULT_THEME = 'dark';
 

@@ -8,6 +8,7 @@ use Plugin\ModernPublicPlayer\AssetAction;
 use Plugin\ModernPublicPlayer\BrandingStore;
 use Plugin\ModernPublicPlayer\PlayerPageAction;
 use Plugin\ModernPublicPlayer\RouteRegistrar;
+use Plugin\ModernPublicPlayer\ViewHookListener;
 use Psr\Container\ContainerInterface;
 
 // Support COMPOSER_PLUGIN_MODE=false (default in AzuraCast 0.24.x) without rebuilding vendor/autoload.php.
@@ -44,4 +45,6 @@ return [
     ),
 
     RouteRegistrar::class => static fn (): RouteRegistrar => new RouteRegistrar(),
+
+    ViewHookListener::class => static fn (): ViewHookListener => new ViewHookListener(),
 ];

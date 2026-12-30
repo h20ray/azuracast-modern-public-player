@@ -2,17 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Modern Public Player — Admin Customizer Studio Template
- *
- * Expected variables (via extract):
- * - array $stations
- * - array $selectedStation
- * - array $branding
- * - string $csrfToken
- * - ?array $flash
- * - array $urls
- * - string $assetsBase
- * - string $embedSnippet
+ * Modern Public Player — Admin Customizer Studio (v2.0.0 Matte Obsidian Edition)
  */
 
 $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -39,8 +29,8 @@ $logoUrl = $safeUrl($branding['logo_url'] ?? '');
 $logoFile = (string) ($branding['logo_file'] ?? '');
 $customFooter = (string) ($branding['custom_footer'] ?? '');
 
-$rawAccent = (string) ($branding['accent_color'] ?? '#6366f1');
-$accentColor = preg_match('/^#[0-9a-fA-F]{6}$/', $rawAccent) === 1 ? strtolower($rawAccent) : '#6366f1';
+$rawAccent = (string) ($branding['accent_color'] ?? '#e8a849');
+$accentColor = preg_match('/^#[0-9a-fA-F]{6}$/', $rawAccent) === 1 ? strtolower($rawAccent) : '#e8a849';
 
 $rawTheme = (string) ($branding['theme'] ?? 'dark');
 $theme = in_array($rawTheme, ['dark', 'light', 'auto'], true) ? $rawTheme : 'dark';
@@ -50,14 +40,47 @@ $showHistory = (bool) ($branding['show_history'] ?? true);
 $showListeners = (bool) ($branding['show_listeners'] ?? true);
 $showSleepTimer = (bool) ($branding['show_sleep_timer'] ?? true);
 
+$accentPresets = [
+    ['hex' => '#e8a849', 'name' => 'Warm Amber'],
+    ['hex' => '#e56b55', 'name' => 'Studio Coral'],
+    ['hex' => '#5ea88a', 'name' => 'Sage'],
+    ['hex' => '#5c9ce6', 'name' => 'Sky'],
+    ['hex' => '#d9729a', 'name' => 'Rose'],
+    ['hex' => '#9ca3af', 'name' => 'Slate'],
+];
+
 $socials = is_array($branding['socials'] ?? null) ? $branding['socials'] : [];
 $socialFields = [
-    'instagram' => ['label' => 'Instagram URL', 'placeholder' => 'https://instagram.com/yourstation'],
-    'tiktok' => ['label' => 'TikTok URL', 'placeholder' => 'https://tiktok.com/@yourstation'],
-    'whatsapp' => ['label' => 'WhatsApp URL', 'placeholder' => 'https://wa.me/6281234567890'],
-    'youtube' => ['label' => 'YouTube URL', 'placeholder' => 'https://youtube.com/@yourstation'],
-    'x' => ['label' => 'X (Twitter) URL', 'placeholder' => 'https://x.com/yourstation'],
-    'website' => ['label' => 'Website URL', 'placeholder' => 'https://yourstation.com'],
+    'instagram' => [
+        'label' => 'Instagram',
+        'placeholder' => 'https://instagram.com/station',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor"/></svg>',
+    ],
+    'tiktok' => [
+        'label' => 'TikTok',
+        'placeholder' => 'https://tiktok.com/@station',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3v11.1a3.6 3.6 0 1 1-2.6-3.46V7.7a6.4 6.4 0 1 0 5.4 6.32V8.9a7.7 7.7 0 0 0 4.2 1.25V7.35A4.9 4.9 0 0 1 17.3 3h-2.8Z" fill="currentColor"/></svg>',
+    ],
+    'whatsapp' => [
+        'label' => 'WhatsApp',
+        'placeholder' => 'https://wa.me/6281234567890',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    ],
+    'youtube' => [
+        'label' => 'YouTube',
+        'placeholder' => 'https://youtube.com/@station',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 9.4v5.2l4.8-2.6-4.8-2.6Z" fill="currentColor"/></svg>',
+    ],
+    'x' => [
+        'label' => 'X',
+        'placeholder' => 'https://x.com/station',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 3h2.9l-6.3 7.2L22 21h-5.8l-4.5-6-5.2 6H3.6l6.7-7.7L3.3 3h5.9l4.1 5.4L18.2 3Zm-1 16.3h1.6L8.2 4.6H6.5l10.7 14.7Z" fill="currentColor"/></svg>',
+    ],
+    'website' => [
+        'label' => 'Website',
+        'placeholder' => 'https://station.com',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    ],
 ];
 
 $saveUrl = $safeUrl($urls['save'] ?? '#');
@@ -98,117 +121,119 @@ if ($initials === '') {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>Modern Public Player — Customizer | <?= $e($selectedName) ?></title>
+  <meta name="color-scheme" content="dark">
+  <title>Player Studio — <?= $e($selectedName) ?></title>
   <link rel="stylesheet" href="<?= $e($assetsBaseSafe . '/admin.css') ?>">
 </head>
 <body>
-  <a href="#customizer-main" class="skip-link visually-hidden">Skip to customizer</a>
+  <a href="#customizer-main" class="skip-link visually-hidden">Skip to studio</a>
 
+  <!-- Matte Obsidian Top Bar -->
   <header class="studio-topbar">
-    <div class="topbar-brand">
-      <div class="topbar-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.8 8.6v6.8l5.8-3.4-5.8-3.4Z" fill="currentColor"/></svg>
+    <div class="topbar-left">
+      <div class="studio-mark" aria-hidden="true">
+        <span class="mark-dot"></span>
       </div>
-      <div>
-        <h1 class="topbar-title">Modern Public Player — Customizer</h1>
-        <p class="topbar-subtitle">
-          <?= $e($selectedName) ?>
-          <?php if ($selectedShort !== ''): ?><span class="mono-tag"><?= $e($selectedShort) ?></span><?php endif; ?>
-          <?php if (!$selectedIsPublic): ?><span class="warn-tag">Public page disabled</span><?php endif; ?>
-        </p>
-      </div>
-    </div>
-
-    <div class="topbar-actions">
+      <h1 class="studio-title">Player Studio</h1>
+      <span class="topbar-sep" aria-hidden="true">/</span>
 <?php if (count($stations) > 0): ?>
-      <div class="switcher-group">
+      <div class="switcher-wrap">
         <label for="station-switcher" class="visually-hidden">Select station</label>
-        <select id="station-switcher" class="studio-select" data-switch-base="<?= $e($switchBase) ?>">
+        <select id="station-switcher" class="station-pill-select" data-switch-base="<?= $e($switchBase) ?>">
 <?php foreach ($stations as $st):
     $stId = (int) ($st['id'] ?? 0);
     $stShort = (string) ($st['short_name'] ?? $stId);
     $stName = (string) ($st['name'] ?? $stShort);
-    $stCustom = !empty($st['has_custom']) ? ' ★' : '';
     $stSelected = $stId === $selectedId || ($selectedShort !== '' && $stShort === $selectedShort);
 ?>
-          <option value="<?= $e($stShort) ?>"<?= $stSelected ? ' selected' : '' ?>><?= $e($stName . $stCustom) ?></option>
+          <option value="<?= $e($stShort) ?>"<?= $stSelected ? ' selected' : '' ?>><?= $e($stName) ?></option>
 <?php endforeach; ?>
         </select>
       </div>
+<?php else: ?>
+      <span class="topbar-station"><?= $e($selectedName) ?></span>
 <?php endif; ?>
+      <span class="status-tag<?= $selectedIsPublic ? ' is-live' : ' is-warn' ?>">
+        <span class="tag-dot" aria-hidden="true"></span>
+        <?= $selectedIsPublic ? 'Public' : 'Private' ?>
+      </span>
+      <span class="unsaved-dot" id="unsaved-pill" hidden>Unsaved changes</span>
+    </div>
 
-      <a href="<?= $e($playerUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Full Player</a>
-      <a href="<?= $e($dashboardUrl) ?>" class="btn btn-ghost btn-sm">AzuraCast Dashboard</a>
+    <div class="topbar-right">
+      <a href="<?= $e($dashboardUrl) ?>" class="nav-btn">AzuraCast Dashboard</a>
+      <a href="<?= $e($playerUrl) ?>" target="_blank" rel="noopener noreferrer" class="nav-btn is-accent">
+        Open Live Player
+        <svg viewBox="0 0 24 24" class="icon-14" aria-hidden="true"><path d="M14 5h5v5M19 5l-8.5 8.5M18 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
     </div>
   </header>
 
-  <main id="customizer-main" class="studio-layout">
-    <!-- Left Editor Panel -->
-    <section class="editor-pane" aria-label="Station customization settings">
+  <main id="customizer-main" class="studio-workspace">
+    <!-- Left Inspector Panel -->
+    <aside class="inspector-pane" aria-label="Station branding and settings">
 <?php if ($flashMessage !== ''): ?>
-      <div class="flash-banner <?= $flashType === 'error' ? 'is-error' : 'is-success' ?>" role="alert" aria-live="polite">
-        <span class="flash-dot" aria-hidden="true"></span>
+      <div class="flash-toast <?= $flashType === 'error' ? 'is-error' : 'is-success' ?>" role="alert" aria-live="polite">
+        <span class="toast-dot" aria-hidden="true"></span>
         <span><?= $e($flashMessage) ?></span>
       </div>
 <?php endif; ?>
 
-      <!-- Logo Upload Card -->
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Station Logo</h2>
-          <span class="card-hint">PNG, JPG, WebP, or SVG · Max 2 MB</span>
+      <!-- Identity & Logo Dropzone -->
+      <section class="inspector-section" aria-labelledby="sec-logo">
+        <div class="section-head">
+          <h2 id="sec-logo" class="section-label">Station Logo</h2>
+          <span class="section-meta">PNG, JPG, WebP, SVG · 2 MB</span>
         </div>
 
-        <div class="logo-manager">
-          <div class="logo-preview-box">
+        <div class="logo-dropzone" id="logo-dropzone">
+          <div class="logo-thumb">
 <?php if ($logoUrl !== ''): ?>
-            <img src="<?= $e($logoUrl) ?>" alt="Current station logo" class="logo-preview-img" id="logo-preview-img" width="72" height="72">
+            <img src="<?= $e($logoUrl) ?>" alt="Current station logo" class="logo-thumb-img" id="logo-preview-img" width="56" height="56">
             <span class="logo-monogram" id="logo-monogram" hidden aria-hidden="true"><?= $e($initials) ?></span>
 <?php else: ?>
-            <img src="" alt="" class="logo-preview-img" id="logo-preview-img" width="72" height="72" hidden>
+            <img src="" alt="" class="logo-thumb-img" id="logo-preview-img" width="56" height="56" hidden>
             <span class="logo-monogram" id="logo-monogram" aria-hidden="true"><?= $e($initials) ?></span>
 <?php endif; ?>
           </div>
 
-          <div class="logo-forms">
+          <div class="logo-controls">
             <form method="post" action="<?= $e($uploadLogoUrl) ?>" enctype="multipart/form-data" class="upload-form" id="logo-upload-form">
               <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-              <label for="logo-file-input" class="field-label">Upload logo file</label>
-              <div class="upload-row">
-                <input
-                  type="file"
-                  id="logo-file-input"
-                  name="logo"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  class="file-input"
-                  required
-                >
-                <button type="submit" class="btn btn-secondary btn-sm">Upload</button>
+              <input
+                type="file"
+                id="logo-file-input"
+                name="logo"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                class="visually-hidden"
+                required
+              >
+              <span class="dropzone-caption" id="logo-file-name">Drop an image or browse</span>
+              <div class="upload-actions">
+                <label for="logo-file-input" class="btn-tonal browse-btn">Browse…</label>
+                <button type="submit" class="btn-tonal is-primary-tonal">Upload</button>
               </div>
               <p class="field-error" id="logo-file-error" role="alert" hidden></p>
             </form>
 
 <?php if ($logoFile !== ''): ?>
-            <form method="post" action="<?= $e($deleteLogoUrl) ?>" class="delete-logo-form">
+            <form method="post" action="<?= $e($deleteLogoUrl) ?>" class="remove-logo-form">
               <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-              <button type="submit" class="btn btn-danger-ghost btn-sm">Remove uploaded logo</button>
-              <span class="file-chip"><?= $e($logoFile) ?></span>
+              <span class="file-name"><?= $e($logoFile) ?></span>
+              <button type="submit" class="link-danger">Remove logo</button>
             </form>
 <?php endif; ?>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- Main Settings Form -->
       <form method="post" action="<?= $e($saveUrl) ?>" class="settings-form" id="settings-form">
         <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
 
-        <div class="card">
-          <div class="card-head">
-            <h2 class="card-title">Branding &amp; Appearance</h2>
-            <span class="unsaved-pill" id="unsaved-pill" hidden>Unsaved changes</span>
-          </div>
+        <!-- Appearance -->
+        <section class="inspector-section" aria-labelledby="sec-appearance">
+          <h2 id="sec-appearance" class="section-label">Appearance</h2>
 
           <div class="field">
             <label for="field-tagline" class="field-label">Tagline</label>
@@ -216,172 +241,214 @@ if ($initials === '') {
               type="text"
               id="field-tagline"
               name="tagline"
-              class="field-input"
+              class="input-tonal"
               maxlength="160"
               value="<?= $e($tagline) ?>"
-              placeholder="e.g. Non-stop curated beats, 24/7"
+              placeholder="Curated sounds, broadcasting 24/7"
             >
           </div>
 
           <div class="field">
-            <label for="field-logo-url" class="field-label">External Logo URL <span class="opt-label">(optional override)</span></label>
-            <input
-              type="text"
-              inputmode="url"
-              id="field-logo-url"
-              name="logo_url"
-              class="field-input"
-              value="<?= $e($logoUrl) ?>"
-              placeholder="https://example.com/logo.png or /play-uploads/logos/..."
-              aria-describedby="logo-url-hint"
-            >
-            <p class="field-hint" id="logo-url-hint">Leave as-is to keep your uploaded logo, or paste an HTTPS image URL.</p>
-          </div>
-
-          <div class="field-grid-2">
-            <div class="field">
-              <label for="field-accent-hex" class="field-label">Accent Color</label>
-              <div class="color-pair">
+            <span class="field-label" id="accent-label">Accent Color</span>
+            <div class="swatch-row" role="group" aria-labelledby="accent-label">
+<?php foreach ($accentPresets as $preset):
+    $isMatch = $accentColor === $preset['hex'];
+?>
+              <button
+                type="button"
+                class="accent-swatch<?= $isMatch ? ' is-selected' : '' ?>"
+                data-swatch-hex="<?= $e($preset['hex']) ?>"
+                aria-label="<?= $e($preset['name'] . ' (' . $preset['hex'] . ')') ?>"
+                aria-pressed="<?= $isMatch ? 'true' : 'false' ?>"
+                title="<?= $e($preset['name']) ?>"
+                style="--swatch: <?= $e($preset['hex']) ?>;"
+              ></button>
+<?php endforeach; ?>
+              <div class="hex-combo">
                 <input
                   type="color"
                   id="field-accent-picker"
                   value="<?= $e($accentColor) ?>"
-                  class="color-picker"
-                  aria-label="Pick accent color"
+                  class="color-well"
+                  aria-label="Custom accent color picker"
                 >
                 <input
                   type="text"
                   id="field-accent-hex"
                   name="accent_color"
-                  class="field-input mono-input"
+                  class="input-tonal mono-sm hex-field"
                   value="<?= $e($accentColor) ?>"
                   pattern="^#[0-9a-fA-F]{6}$"
                   maxlength="7"
                   required
-                  placeholder="#6366f1"
+                  aria-label="Accent hex code"
                 >
               </div>
-            </div>
-
-            <div class="field">
-              <label for="field-theme" class="field-label">Default Theme</label>
-              <select id="field-theme" name="theme" class="field-select">
-                <option value="dark"<?= $theme === 'dark' ? ' selected' : '' ?>>Dark</option>
-                <option value="light"<?= $theme === 'light' ? ' selected' : '' ?>>Light</option>
-                <option value="auto"<?= $theme === 'auto' ? ' selected' : '' ?>>Auto (Follow System)</option>
-              </select>
             </div>
           </div>
 
           <div class="field">
-            <label for="field-footer" class="field-label">Custom Footer Text</label>
+            <span class="field-label" id="theme-label">Color Theme</span>
+            <div class="segmented-control" role="radiogroup" aria-labelledby="theme-label">
+              <label class="seg-option">
+                <input type="radio" name="theme" value="dark" class="visually-hidden"<?= $theme === 'dark' ? ' checked' : '' ?>>
+                <span>Dark</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="theme" value="light" class="visually-hidden"<?= $theme === 'light' ? ' checked' : '' ?>>
+                <span>Light</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="theme" value="auto" class="visually-hidden"<?= $theme === 'auto' ? ' checked' : '' ?>>
+                <span>Auto</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="field-logo-url" class="field-label">Logo URL Override <span class="opt-hint">Optional</span></label>
+            <input
+              type="text"
+              inputmode="url"
+              id="field-logo-url"
+              name="logo_url"
+              class="input-tonal mono-sm"
+              value="<?= $e($logoUrl) ?>"
+              placeholder="https://example.com/logo.png or /play-uploads/logos/..."
+            >
+          </div>
+
+          <div class="field">
+            <label for="field-footer" class="field-label">Footer Attribution</label>
             <input
               type="text"
               id="field-footer"
               name="custom_footer"
-              class="field-input"
+              class="input-tonal"
               maxlength="240"
               value="<?= $e($customFooter) ?>"
-              placeholder="© 2026 Your Station Network"
+              placeholder="© 2026 Station Network"
             >
           </div>
-        </div>
+        </section>
 
-        <div class="card">
-          <h2 class="card-title">Player Features</h2>
-          <div class="toggles-grid">
-            <label class="toggle-row" for="toggle-visualizer">
-              <span class="toggle-copy">
-                <strong>Audio Visualizer</strong>
-                <small>Animated spectrum bars with safe CORS fallback</small>
+        <!-- Features -->
+        <section class="inspector-section" aria-labelledby="sec-features">
+          <h2 id="sec-features" class="section-label">Modules</h2>
+          <div class="switch-group">
+            <label class="switch-row" for="toggle-visualizer">
+              <span class="switch-text">
+                <strong>Spectrum Visualizer</strong>
+                <small>Fine animated bars with safe CORS fallback</small>
               </span>
-              <input type="checkbox" id="toggle-visualizer" name="show_visualizer" value="1" role="switch" class="toggle-input"<?= $showVisualizer ? ' checked' : '' ?>>
+              <input type="checkbox" id="toggle-visualizer" name="show_visualizer" value="1" role="switch" class="studio-switch"<?= $showVisualizer ? ' checked' : '' ?>>
             </label>
 
-            <label class="toggle-row" for="toggle-history">
-              <span class="toggle-copy">
+            <label class="switch-row" for="toggle-history">
+              <span class="switch-text">
                 <strong>Recently Played</strong>
-                <small>Show song history sidebar with timestamps</small>
+                <small>Track history shelf with timestamps</small>
               </span>
-              <input type="checkbox" id="toggle-history" name="show_history" value="1" role="switch" class="toggle-input"<?= $showHistory ? ' checked' : '' ?>>
+              <input type="checkbox" id="toggle-history" name="show_history" value="1" role="switch" class="studio-switch"<?= $showHistory ? ' checked' : '' ?>>
             </label>
 
-            <label class="toggle-row" for="toggle-listeners">
-              <span class="toggle-copy">
+            <label class="switch-row" for="toggle-listeners">
+              <span class="switch-text">
                 <strong>Listener Count</strong>
-                <small>Display live listener badge in the header</small>
+                <small>Live tuned-in figure beside ON AIR</small>
               </span>
-              <input type="checkbox" id="toggle-listeners" name="show_listeners" value="1" role="switch" class="toggle-input"<?= $showListeners ? ' checked' : '' ?>>
+              <input type="checkbox" id="toggle-listeners" name="show_listeners" value="1" role="switch" class="studio-switch"<?= $showListeners ? ' checked' : '' ?>>
             </label>
 
-            <label class="toggle-row" for="toggle-sleep">
-              <span class="toggle-copy">
+            <label class="switch-row" for="toggle-sleep">
+              <span class="switch-text">
                 <strong>Sleep Timer</strong>
-                <small>15 / 30 / 45 / 60 minute timer with smooth fade-out</small>
+                <small>Countdown presets with 15s fade-out</small>
               </span>
-              <input type="checkbox" id="toggle-sleep" name="show_sleep_timer" value="1" role="switch" class="toggle-input"<?= $showSleepTimer ? ' checked' : '' ?>>
+              <input type="checkbox" id="toggle-sleep" name="show_sleep_timer" value="1" role="switch" class="studio-switch"<?= $showSleepTimer ? ' checked' : '' ?>>
             </label>
           </div>
-        </div>
+        </section>
 
-        <div class="card">
-          <h2 class="card-title">Social Links</h2>
-          <p class="card-hint">Empty fields are automatically hidden on the public player.</p>
-          <div class="field-grid-2 socials-grid">
+        <!-- Socials -->
+        <section class="inspector-section" aria-labelledby="sec-socials">
+          <div class="section-head">
+            <h2 id="sec-socials" class="section-label">Social Links</h2>
+            <span class="section-meta">Blank links stay hidden</span>
+          </div>
+          <div class="social-inputs">
 <?php foreach ($socialFields as $key => $meta): ?>
-            <div class="field">
-              <label for="social-<?= $e($key) ?>" class="field-label"><?= $e($meta['label']) ?></label>
+            <div class="icon-input-wrap">
+              <span class="input-icon" aria-hidden="true"><?= $meta['icon'] ?></span>
+              <label for="social-<?= $e($key) ?>" class="visually-hidden"><?= $e($meta['label']) ?> URL</label>
               <input
                 type="url"
                 id="social-<?= $e($key) ?>"
                 name="socials[<?= $e($key) ?>]"
-                class="field-input"
+                class="input-tonal has-icon"
                 value="<?= $e($safeUrl($socials[$key] ?? '')) ?>"
                 placeholder="<?= $e($meta['placeholder']) ?>"
               >
             </div>
 <?php endforeach; ?>
           </div>
-        </div>
+        </section>
 
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary">Save Changes</button>
-          <button type="button" class="btn btn-danger-ghost" id="open-reset-btn">Reset to Default</button>
+        <!-- Sticky Bottom Save Bar -->
+        <div class="save-bar">
+          <button type="button" class="link-danger" id="open-reset-btn">Reset to Default</button>
+          <button type="submit" class="btn-save">Save Changes</button>
         </div>
       </form>
-    </section>
+    </aside>
 
-    <!-- Right Live Preview & Embed Pane -->
-    <aside class="preview-pane" aria-label="Live player preview and embed code">
-      <div class="card preview-card">
-        <div class="preview-toolbar">
-          <div class="preview-tabs" role="tablist" aria-label="Preview mode">
-            <button
-              type="button"
-              role="tab"
-              id="tab-full"
-              class="preview-tab is-active"
-              aria-selected="true"
-              aria-controls="preview-frame-wrap"
-              data-preview-mode="full"
-              data-preview-src="<?= $e($playerPreviewUrl) ?>"
-            >Full Page Preview</button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-embed"
-              class="preview-tab"
-              aria-selected="false"
-              aria-controls="preview-frame-wrap"
-              tabindex="-1"
-              data-preview-mode="embed"
-              data-preview-src="<?= $e($embedUrl) ?>"
-            >Embed Widget Preview</button>
-          </div>
-          <button type="button" class="btn btn-ghost btn-xs" id="reload-preview-btn" title="Reload preview iframe">Reload</button>
+    <!-- Right Stage: Floating Device-Framed Live Preview -->
+    <section class="preview-stage" aria-label="Live player preview and embed snippet">
+      <div class="stage-toolbar">
+        <div class="device-tabs" role="tablist" aria-label="Preview viewport">
+          <button
+            type="button"
+            role="tab"
+            id="tab-desktop"
+            class="device-tab is-active"
+            aria-selected="true"
+            aria-controls="preview-frame-shell"
+            data-preview-mode="desktop"
+            data-preview-src="<?= $e($playerPreviewUrl) ?>"
+          >Desktop</button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-mobile"
+            class="device-tab"
+            aria-selected="false"
+            aria-controls="preview-frame-shell"
+            tabindex="-1"
+            data-preview-mode="mobile"
+            data-preview-src="<?= $e($playerPreviewUrl) ?>"
+          >Mobile</button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-embed"
+            class="device-tab"
+            aria-selected="false"
+            aria-controls="preview-frame-shell"
+            tabindex="-1"
+            data-preview-mode="embed"
+            data-preview-src="<?= $e($embedUrl) ?>"
+          >Embed</button>
         </div>
 
-        <div class="preview-frame-wrap is-full" id="preview-frame-wrap" role="tabpanel" aria-labelledby="tab-full">
+        <button type="button" class="btn-quiet" id="reload-preview-btn" aria-label="Reload live preview">
+          <svg viewBox="0 0 24 24" class="icon-14" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Refresh
+        </button>
+      </div>
+
+      <div class="preview-canvas">
+        <div class="device-frame is-desktop" id="preview-frame-shell" role="tabpanel" aria-labelledby="tab-desktop">
+          <div class="phone-notch" aria-hidden="true"></div>
           <iframe
             id="live-preview-iframe"
             src="<?= $e($playerPreviewUrl) ?>"
@@ -390,56 +457,45 @@ if ($initials === '') {
             allow="autoplay; encrypted-media"
           ></iframe>
         </div>
-        <p class="preview-note">Color, theme, tagline, footer, and toggles update live in preview before you save.</p>
       </div>
 
-      <div class="card share-card">
-        <h2 class="card-title">Share &amp; Embed Code</h2>
-
-        <div class="field">
-          <label for="copy-player-url" class="field-label">Public Player URL</label>
-          <div class="copy-row">
-            <input type="text" id="copy-player-url" class="field-input mono-input" readonly value="<?= $e($playerUrl) ?>">
-            <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy-target="copy-player-url">Copy</button>
+      <!-- Compact Share & Embed Tray -->
+      <div class="embed-tray">
+        <div class="tray-row-2col">
+          <div class="tray-field">
+            <label for="copy-player-url" class="tray-label">Player</label>
+            <input type="text" id="copy-player-url" class="tray-input mono-sm" readonly value="<?= $e($playerUrl) ?>">
+            <button type="button" class="btn-tonal-xs copy-btn" data-copy-target="copy-player-url">Copy</button>
+          </div>
+          <div class="tray-field">
+            <label for="copy-embed-url" class="tray-label">Embed</label>
+            <input type="text" id="copy-embed-url" class="tray-input mono-sm" readonly value="<?= $e($embedUrl) ?>">
+            <button type="button" class="btn-tonal-xs copy-btn" data-copy-target="copy-embed-url">Copy</button>
           </div>
         </div>
-
-        <div class="field">
-          <label for="copy-embed-url" class="field-label">Embed Widget URL</label>
-          <div class="copy-row">
-            <input type="text" id="copy-embed-url" class="field-input mono-input" readonly value="<?= $e($embedUrl) ?>">
-            <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy-target="copy-embed-url">Copy</button>
-          </div>
+        <div class="tray-field">
+          <label for="copy-embed-snippet" class="tray-label">Iframe</label>
+          <input type="text" id="copy-embed-snippet" class="tray-input mono-sm" readonly value="<?= $e($embedSnippet) ?>">
+          <button type="button" class="btn-tonal-xs copy-btn" data-copy-target="copy-embed-snippet">Copy</button>
         </div>
-
-        <div class="field">
-          <label for="copy-embed-snippet" class="field-label">Ready-to-paste <code>&lt;iframe&gt;</code> Snippet</label>
-          <textarea id="copy-embed-snippet" class="field-textarea mono-input" rows="3" readonly><?= $e($embedSnippet) ?></textarea>
-          <div class="copy-row-end">
-            <button type="button" class="btn btn-primary btn-sm copy-btn" data-copy-target="copy-embed-snippet">Copy Snippet</button>
-          </div>
-        </div>
-
-        <p class="copy-feedback" id="admin-copy-feedback" role="status" aria-live="polite"></p>
+        <p class="copy-feedback" id="admin-copy-feedback" role="status" aria-live="polite" hidden></p>
       </div>
-    </aside>
+    </section>
   </main>
 
-  <!-- Reset Confirmation Dialog -->
-  <dialog id="reset-dialog" class="modal-dialog" closedby="any" aria-labelledby="reset-dialog-title">
-    <div class="dialog-header">
-      <h1 id="reset-dialog-title" class="dialog-title">Reset Station Customization?</h1>
-    </div>
+  <!-- Native Reset Confirmation Dialog -->
+  <dialog id="reset-dialog" class="studio-dialog" closedby="any" aria-labelledby="reset-dialog-title">
+    <h1 id="reset-dialog-title" class="dialog-title">Reset Station Customization?</h1>
     <p class="dialog-copy">
       This will restore <strong><?= $e($selectedName) ?></strong> back to the default accent color, theme, toggles, socials, and footer, including removing any uploaded logo.
     </p>
     <div class="dialog-actions">
       <form method="dialog">
-        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+        <button type="submit" value="cancel" class="btn-tonal" autofocus>Cancel</button>
       </form>
       <form method="post" action="<?= $e($resetUrl) ?>">
         <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-        <button type="submit" class="btn btn-danger">Reset to Default</button>
+        <button type="submit" class="btn-danger-solid">Reset to Default</button>
       </form>
     </div>
   </dialog>

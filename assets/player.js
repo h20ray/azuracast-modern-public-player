@@ -1,5 +1,5 @@
-/* Modern Public Player — Runtime (Full Page + Embed Widget)
- * Zero external dependencies, strict CSP safe, CORS-resilient playback & visualizer.
+/* Modern Public Player — v2.0.0 Runtime (Full Page + Embed Widget)
+ * Zero external dependencies, strict CSP safe, CORS-resilient playback & hairline visualizer.
  */
 (() => {
   'use strict';
@@ -79,7 +79,7 @@
   let analyser = null;
   let sourceNode = null;
   let freqData = null;
-  let vizMode = 'fallback'; // 'webaudio' | 'fallback'
+  let vizMode = 'fallback';
   let vizRaf = 0;
   let vizPhase = 0;
 
@@ -110,7 +110,7 @@
         return parsed;
       }
     } catch {
-      // Storage blocked (e.g. sandboxed iframe)
+      // Storage blocked
     }
     return 0.85;
   }
@@ -154,7 +154,6 @@
     }
   }
 
-  // Logo graceful fallback
   if (stationLogoImg) {
     stationLogoImg.addEventListener('error', () => {
       stationLogoImg.hidden = true;
@@ -164,7 +163,6 @@
     });
   }
 
-  // Album art graceful fallback
   if (trackArt) {
     trackArt.addEventListener('error', () => {
       trackArt.classList.add('is-empty');
@@ -234,7 +232,7 @@
     }
     const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
     if (diff < 60) {
-      return 'Just now';
+      return 'Now';
     }
     if (diff < 3600) {
       return `${Math.floor(diff / 60)}m ago`;
@@ -261,7 +259,7 @@
       return;
     }
 
-    for (const entry of items.slice(0, 10)) {
+    for (const entry of items.slice(0, 6)) {
       const song = (entry && entry.song) || {};
       const title = String(song.title || song.text || 'Untitled track');
       const artist = String(song.artist || station.name || '');
@@ -273,8 +271,8 @@
       const img = document.createElement('img');
       img.className = 'history-thumb';
       img.alt = '';
-      img.width = 46;
-      img.height = 46;
+      img.width = 40;
+      img.height = 40;
       img.loading = 'lazy';
       img.decoding = 'async';
       if (art) {
@@ -312,7 +310,7 @@
     const artwork = artUrl
       ? [
           { src: artUrl, sizes: '256x256' },
-          { src: artUrl, sizes: '512x512' },
+          { src: artUrl, sizes: '600x600' },
         ]
       : [];
 
@@ -324,7 +322,7 @@
         artwork,
       });
     } catch {
-      // Ignore MediaMetadata errors on older browsers
+      // Ignore MediaMetadata errors
     }
   }
 
@@ -393,7 +391,7 @@
       const data = await response.json();
       applyNowPlaying(data);
     } catch {
-      // Keep current metadata silently on transient poll errors
+      // Keep current state
     }
   }
 
@@ -548,7 +546,6 @@
           }
         })
         .catch(() => {
-          // If CORS blocks playback on a stream without CORS headers, retry once without crossorigin
           if (!retriedWithoutCors && audio.hasAttribute('crossorigin')) {
             retriedWithoutCors = true;
             audio.removeAttribute('crossorigin');
@@ -609,7 +606,6 @@
       if (!wantsPlay) {
         return;
       }
-      // Retry once without CORS attribute in case stream host omits Access-Control-Allow-Origin
       if (!retriedWithoutCors && audio.hasAttribute('crossorigin')) {
         retriedWithoutCors = true;
         audio.removeAttribute('crossorigin');
@@ -636,7 +632,6 @@
     });
   }
 
-  // Media Session handlers
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.setActionHandler('play', () => {
@@ -647,11 +642,11 @@
       navigator.mediaSession.setActionHandler('pause', () => stopAudio());
       navigator.mediaSession.setActionHandler('stop', () => stopAudio());
     } catch {
-      // Unsupported action handler
+      // Unsupported
     }
   }
 
-  // ── Audio Visualizer (Web Audio + Safe Fallback) ───────────────────────────
+  // ── Fine Hairline Audio Visualizer Ribbon ──────────────────────────────────
 
   function initWebAudioAnalyser() {
     if (sourceNode || !audio || !audio.hasAttribute('crossorigin')) {
@@ -666,7 +661,7 @@
       audioCtx = new AudioContextCtor();
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 128;
-      analyser.smoothingTimeConstant = 0.78;
+      analyser.smoothingTimeConstant = 0.8;
       sourceNode = audioCtx.createMediaElementSource(audio);
       sourceNode.connect(analyser);
       analyser.connect(audioCtx.destination);
@@ -677,8 +672,8 @@
     }
   }
 
-  function getAccentColor() {
-    return getComputedStyle(root).getPropertyValue('--accent').trim() || '#6366f1';
+  function getThemeToken(name, fallback) {
+    return getComputedStyle(root).getPropertyValue(name).trim() || fallback;
   }
 
   function drawVisualizerFrame() {
@@ -705,10 +700,11 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const bars = isEmbed ? 26 : 36;
-    const gap = isEmbed ? 3 : 5;
-    const barW = Math.max(2, (width - gap * (bars - 1)) / bars);
-    const accent = getAccentColor();
+    const bars = isEmbed ? 32 : 52;
+    const barW = 2;
+    const gap = Math.max(2, (width - barW * bars) / Math.max(1, bars - 1));
+    const accent = getThemeToken('--accent', '#e8a849');
+    const barInk = getThemeToken('--viz-bar', 'rgba(244, 243, 239, 0.72)');
 
     let useLive = false;
     if (vizMode === 'webaudio' && analyser && freqData && wantsPlay && !audio.paused) {
@@ -720,36 +716,34 @@
       useLive = energy > 12;
     }
 
-    vizPhase += wantsPlay && !reducedMotion.matches ? 0.085 : 0.02;
-
-    const grad = ctx.createLinearGradient(0, height, 0, 0);
-    grad.addColorStop(0, accent);
-    grad.addColorStop(1, '#ffffff');
-    ctx.fillStyle = grad;
+    vizPhase += wantsPlay && !reducedMotion.matches ? 0.065 : 0.015;
 
     for (let i = 0; i < bars; i++) {
       let norm;
+      const envelope = 0.25 + 0.75 * Math.sin((i / (bars - 1)) * Math.PI);
       if (useLive) {
-        const binIdx = Math.min(freqData.length - 1, Math.floor((i / bars) * (freqData.length * 0.72)));
-        norm = freqData[binIdx] / 255;
+        const binIdx = Math.min(freqData.length - 1, Math.floor((i / bars) * (freqData.length * 0.7)));
+        norm = Math.max(0.08, (freqData[binIdx] / 255) * 0.96);
       } else if (wantsPlay && !reducedMotion.matches) {
-        const waveA = Math.sin(vizPhase * 1.4 + i * 0.42) * 0.34;
-        const waveB = Math.cos(vizPhase * 2.1 - i * 0.28) * 0.24;
-        const env = 0.55 + 0.45 * Math.sin((i / (bars - 1)) * Math.PI);
-        norm = Math.max(0.14, Math.min(0.96, (0.48 + waveA + waveB) * env));
+        const w1 = Math.sin(vizPhase * 1.5 + i * 0.31) * 0.28;
+        const w2 = Math.cos(vizPhase * 2.2 - i * 0.19) * 0.22;
+        norm = Math.max(0.1, Math.min(0.95, (0.44 + w1 + w2) * envelope));
       } else {
-        const env = 0.35 + 0.65 * Math.sin((i / (bars - 1)) * Math.PI);
-        norm = 0.16 * env + 0.06;
+        // Delicate refined acoustic waveform resting state (Braun/TE broadcast meter feel)
+        const crest = Math.abs(Math.sin(i * 0.27 + 0.6)) * 0.56 + Math.abs(Math.cos(i * 0.16)) * 0.3;
+        norm = Math.max(0.14, crest * envelope * 0.88);
       }
 
-      const barH = Math.max(3, Math.round(norm * (height - 4)));
+      const barH = Math.max(3, Math.round(norm * (height - 2)));
       const x = i * (barW + gap);
       const y = (height - barH) / 2;
 
-      ctx.globalAlpha = wantsPlay ? 0.92 : 0.42;
+      const isAccentZone = i >= Math.floor(bars * 0.18) && i <= Math.floor(bars * 0.34);
+      ctx.fillStyle = isAccentZone ? accent : barInk;
+      ctx.globalAlpha = wantsPlay ? 0.92 : isAccentZone ? 0.72 : 0.44;
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(x, y, barW, barH, Math.min(barW / 2, 4));
+        ctx.roundRect(x, y, barW, barH, 1.5);
       } else {
         ctx.rect(x, y, barW, barH);
       }
@@ -758,7 +752,7 @@
 
     ctx.globalAlpha = 1;
 
-    if (!document.hidden && !reducedMotion.matches) {
+    if (!document.hidden && !reducedMotion.matches && wantsPlay) {
       vizRaf = window.requestAnimationFrame(drawVisualizerFrame);
     } else {
       vizRaf = 0;
@@ -789,7 +783,7 @@
     });
   }
 
-  // ── Native Dialog Helper (with closedby fallback for Safari) ───────────────
+  // ── Native Dialog Helpers ──────────────────────────────────────────────────
 
   function attachDialogFallback(dialog) {
     if (!dialog) {
@@ -880,7 +874,6 @@
         sleepDialogStatus.textContent = `Stopping in ${label}`;
       }
 
-      // Gentle 15s fade-out before pausing
       if (remaining < 15000 && audio && wantsPlay && !isMuted) {
         const ratio = Math.max(0, remaining / 15000);
         audio.volume = Math.max(0, preFadeVolume * ratio);
@@ -894,9 +887,7 @@
 
   if (sleepOpenBtn && sleepDialog) {
     attachDialogFallback(sleepDialog);
-    sleepOpenBtn.addEventListener('click', () => {
-      sleepDialog.showModal();
-    });
+    sleepOpenBtn.addEventListener('click', () => sleepDialog.showModal());
     sleepDialog.querySelectorAll('.sleep-preset-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mins = Number(btn.dataset.sleepMinutes || 0);
@@ -913,7 +904,7 @@
     }
   }
 
-  // ── Share & Embed Modal ────────────────────────────────────────────────────
+  // ── Share & Embed Dialog ───────────────────────────────────────────────────
 
   async function copyFromTarget(targetId, feedbackNode) {
     const el = document.getElementById(targetId);
@@ -928,9 +919,9 @@
       document.execCommand('copy');
     }
     if (feedbackNode) {
-      feedbackNode.textContent = 'Copied to clipboard!';
+      feedbackNode.textContent = 'Copied to clipboard';
       window.setTimeout(() => {
-        if (feedbackNode.textContent === 'Copied to clipboard!') {
+        if (feedbackNode.textContent === 'Copied to clipboard') {
           feedbackNode.textContent = '';
         }
       }, 2200);
@@ -952,7 +943,7 @@
     });
   }
 
-  // ── Same-Origin Admin Live Preview Hook (no postMessage risk) ──────────────
+  // ── Same-Origin Admin Live Preview Hook ────────────────────────────────────
 
   window.__mppApplyPreview = (patch) => {
     if (!patch || typeof patch !== 'object') {
@@ -960,9 +951,11 @@
     }
     if (typeof patch.accent_color === 'string' && /^#[0-9a-fA-F]{6}$/.test(patch.accent_color)) {
       root.style.setProperty('--accent', patch.accent_color);
+      drawVisualizerFrame();
     }
     if (typeof patch.theme === 'string' && ['dark', 'light', 'auto'].includes(patch.theme)) {
       root.dataset.theme = patch.theme;
+      drawVisualizerFrame();
     }
     if (typeof patch.tagline === 'string' && stationTagline) {
       stationTagline.textContent = patch.tagline;
@@ -975,13 +968,13 @@
     if (typeof patch.show_visualizer === 'boolean' && visualizerWrap) {
       visualizerWrap.hidden = !patch.show_visualizer;
       if (patch.show_visualizer) {
-        ensureVisualizerRunning();
+        drawVisualizerFrame();
       }
     }
     if (typeof patch.show_history === 'boolean' && historyPanel) {
       historyPanel.hidden = !patch.show_history;
       if (playerGrid) {
-        playerGrid.classList.toggle('is-single-col', !patch.show_history);
+        playerGrid.classList.toggle('is-centered', !patch.show_history);
       }
     }
     if (typeof patch.show_listeners === 'boolean' && listenerPill) {
@@ -992,7 +985,6 @@
     }
   };
 
-  // Visibility & lifecycle
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopPolling();
@@ -1002,7 +994,13 @@
       }
     } else {
       startPolling();
-      ensureVisualizerRunning();
+      drawVisualizerFrame();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (vizRaf === 0) {
+      drawVisualizerFrame();
     }
   });
 

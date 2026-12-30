@@ -2,7 +2,7 @@
   "_default": {
     "tagline": "Streaming live 24/7",
     "logo_url": "",
-    "accent_color": "#6366f1",
+    "accent_color": "#e8a849",
     "theme": "dark",
     "show_visualizer": true,
     "show_history": true,

@@ -15,6 +15,7 @@ final class AssetAction
         'player.js' => 'application/javascript; charset=utf-8',
         'admin.css' => 'text/css; charset=utf-8',
         'admin.js' => 'application/javascript; charset=utf-8',
+        'panel-nav.js' => 'text/javascript; charset=utf-8',
     ];
 
     /** @var array<string, string> */

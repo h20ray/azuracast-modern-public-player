@@ -177,6 +177,47 @@ namespace App\Middleware {
     }
 }
 
+namespace App\View {
+    if (!class_exists(GlobalSections::class)) {
+        class GlobalSections
+        {
+            /** @var array<string, string> */
+            private array $sections = [];
+
+            public function get(string $name, ?string $default = null): ?string
+            {
+                return $this->sections[$name] ?? $default;
+            }
+
+            public function append(string $name, string $content): void
+            {
+                $this->sections[$name] = ($this->sections[$name] ?? '') . $content;
+            }
+        }
+    }
+}
+
+namespace App {
+    if (!interface_exists(CallableEventDispatcherInterface::class)) {
+        interface CallableEventDispatcherInterface
+        {
+            public function addCallableListener(string $event, string|callable $listener, int $priority = 0): void;
+        }
+    }
+
+    if (!class_exists(View::class)) {
+        class View
+        {
+            public function __construct(private \App\View\GlobalSections $sections = new \App\View\GlobalSections()) {}
+
+            public function getSections(): \App\View\GlobalSections
+            {
+                return $this->sections;
+            }
+        }
+    }
+}
+
 namespace App\Event {
     if (!class_exists(BuildRoutes::class)) {
         class BuildRoutes
@@ -189,13 +230,16 @@ namespace App\Event {
             }
         }
     }
-}
 
-namespace App {
-    if (!interface_exists(CallableEventDispatcherInterface::class)) {
-        interface CallableEventDispatcherInterface
+    if (!class_exists(BuildView::class)) {
+        class BuildView
         {
-            public function addCallableListener(string $event, string|callable $listener, int $priority = 0): void;
+            public function __construct(private \App\View $view) {}
+
+            public function getView(): \App\View
+            {
+                return $this->view;
+            }
         }
     }
 }
@@ -554,6 +598,7 @@ namespace TestHarness {
 namespace {
     use App\Enums\GlobalPermissions;
     use App\Event\BuildRoutes;
+    use App\Event\BuildView;
     use App\Middleware\Auth\PublicAuth;
     use App\Middleware\Auth\StandardAuth;
     use App\Middleware\GetStation;
@@ -561,11 +606,13 @@ namespace {
     use App\Middleware\Permissions;
     use App\Middleware\RequireLogin;
     use App\Middleware\StationPublicPage;
+    use App\View;
     use Plugin\ModernPublicPlayer\AdminCustomizerAction;
     use Plugin\ModernPublicPlayer\AssetAction;
     use Plugin\ModernPublicPlayer\BrandingStore;
     use Plugin\ModernPublicPlayer\PlayerPageAction;
     use Plugin\ModernPublicPlayer\RouteRegistrar;
+    use Plugin\ModernPublicPlayer\ViewHookListener;
     use TestHarness\FakeApp;
     use TestHarness\FakeCsrf;
     use TestHarness\FakeDispatcher;
@@ -640,10 +687,11 @@ namespace {
     });
 
     // Fixture assets & minimal templates (so tests don't depend on frontend files).
-    file_put_contents($assetsDir . '/player.css', ':root { --accent: #6366f1; }');
+    file_put_contents($assetsDir . '/player.css', ':root { --accent: #e8a849; }');
     file_put_contents($assetsDir . '/player.js', 'console.log("player");');
     file_put_contents($assetsDir . '/admin.css', '.admin { display: grid; }');
     file_put_contents($assetsDir . '/admin.js', 'console.log("admin");');
+    file_put_contents($assetsDir . '/panel-nav.js', 'console.log("panel-nav");');
     file_put_contents($assetsDir . '/secret.php', '<?php echo "nope";');
 
     file_put_contents($tplDir . '/player.php', '<?php echo "PLAYER|" . ($embed ? "1" : "0") . "|" . $station["short_name"] . "|" . $bootstrapJson;');
@@ -656,7 +704,7 @@ namespace {
         true
     );
     // Valid clean SVG bytes.
-    $validSvg = '<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#6366f1"/></svg>';
+    $validSvg = '<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#e8a849"/></svg>';
     // Valid minimal 1x1 JPEG bytes.
     $validJpg = base64_decode(
         '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
@@ -673,13 +721,16 @@ namespace {
     $assert(isset($services[PlayerPageAction::class]), 'services.php registers PlayerPageAction');
     $assert(isset($services[AdminCustomizerAction::class]), 'services.php registers AdminCustomizerAction');
     $assert(isset($services[RouteRegistrar::class]), 'services.php registers RouteRegistrar');
+    $assert(isset($services[ViewHookListener::class]), 'services.php registers ViewHookListener');
 
     $registerEvents = require $root . '/events.php';
     $dispatcher = new FakeDispatcher();
     $registerEvents($dispatcher);
-    $assertSame(1, count($dispatcher->listeners), 'events.php registers one listener');
+    $assertSame(2, count($dispatcher->listeners), 'events.php registers two listeners');
     $assertSame(BuildRoutes::class, $dispatcher->listeners[0]['event'], 'events.php listens to BuildRoutes');
     $assertSame(RouteRegistrar::class, $dispatcher->listeners[0]['listener'], 'events.php uses RouteRegistrar');
+    $assertSame(BuildView::class, $dispatcher->listeners[1]['event'], 'events.php listens to BuildView');
+    $assertSame(ViewHookListener::class, $dispatcher->listeners[1]['listener'], 'events.php uses ViewHookListener');
 
     // -----------------------------------------------------------------------
     // 2. BrandingStore: defaults, merge, atomic save, reset, validation
@@ -689,7 +740,7 @@ namespace {
     $assertSame('Demo Radio', $defaults['station_name'], 'default station_name');
     $assertSame('demo_radio', $defaults['short_name'], 'default short_name');
     $assertSame('Station desc fallback', $defaults['tagline'], 'default tagline falls back to description');
-    $assertSame('#6366f1', $defaults['accent_color'], 'default accent_color');
+    $assertSame('#e8a849', $defaults['accent_color'], 'default accent_color is warm studio amber');
     $assertSame('dark', $defaults['theme'], 'default theme');
     $assertSame(true, $defaults['show_visualizer'], 'default show_visualizer');
     $assertSame(true, $defaults['show_history'], 'default show_history');
@@ -741,12 +792,12 @@ namespace {
     $assertSame([], $leftoverTmp, 'atomic save leaves no temporary files behind');
 
     // Validation tests
-    $assert(BrandingStore::isValidHexColor('#6366f1'), 'valid lowercase hex');
+    $assert(BrandingStore::isValidHexColor('#e8a849'), 'valid lowercase hex');
     $assert(BrandingStore::isValidHexColor('#AABBCC'), 'valid uppercase hex');
     $assert(!BrandingStore::isValidHexColor('#fff'), 'reject 3-digit hex');
     $assert(!BrandingStore::isValidHexColor('red'), 'reject named color');
     $assert(!BrandingStore::isValidHexColor('#12345g'), 'reject non-hex chars');
-    $assert(!BrandingStore::isValidHexColor('#6366f1;background:url(x)'), 'reject CSS injection hex');
+    $assert(!BrandingStore::isValidHexColor('#e8a849;background:url(x)'), 'reject CSS injection hex');
 
     $assert(BrandingStore::isValidUrl('https://example.com/a.png', true), 'valid https url');
     $assert(BrandingStore::isValidUrl('http://example.com/a.png', true), 'valid http url');
@@ -842,6 +893,12 @@ namespace {
     $assertSame('text/css; charset=utf-8', $cssResp->getHeaderLine('Content-Type'), 'player.css Content-Type');
     $assertSame('nosniff', $cssResp->getHeaderLine('X-Content-Type-Options'), 'player.css nosniff');
     $assert($cssResp->getHeaderLine('Cache-Control') !== '', 'player.css Cache-Control set');
+
+    $navResp = $assetAction->serveAsset(new FakeRequest(), new FakeResponse(), ['file' => 'panel-nav.js']);
+    $assertSame(200, $navResp->getStatusCode(), 'panel-nav.js served 200');
+    $assertSame('text/javascript; charset=utf-8', $navResp->getHeaderLine('Content-Type'), 'panel-nav.js Content-Type');
+    $assertSame('nosniff', $navResp->getHeaderLine('X-Content-Type-Options'), 'panel-nav.js nosniff');
+    $assertSame('public, max-age=3600', $navResp->getHeaderLine('Cache-Control'), 'panel-nav.js Cache-Control');
 
     foreach (['../src/BrandingStore.php', '../../etc/passwd', 'secret.php', 'player.php', 'unknown.css', '..\\player.css'] as $badAsset) {
         $badResp = $assetAction->serveAsset(new FakeRequest(), new FakeResponse(), ['file' => $badAsset]);
@@ -1048,6 +1105,26 @@ namespace {
         'POST /play-admin/{station_id}/logo/delete',
         'POST /play-admin/{station_id}/reset',
     ], $adminRouteSignatures, 'admin group registers all 6 expected routes');
+
+    // -----------------------------------------------------------------------
+    // 8. ViewHookListener: bodyjs injection & double-injection guard
+    // -----------------------------------------------------------------------
+    $view = new View();
+    $viewHook = new ViewHookListener();
+    $viewHook(new BuildView($view));
+    $bodyJsOnce = (string)$view->getSections()->get('bodyjs', '');
+    $assert(
+        str_contains($bodyJsOnce, '<script defer src="/play-assets/panel-nav.js"></script>'),
+        'ViewHookListener appends panel-nav.js script tag to bodyjs'
+    );
+    $viewHook(new BuildView($view));
+    $bodyJsTwice = (string)$view->getSections()->get('bodyjs', '');
+    $assertSame(
+        1,
+        substr_count($bodyJsTwice, '/play-assets/panel-nav.js'),
+        'ViewHookListener does not double-inject panel-nav.js'
+    );
+    $assertSame($bodyJsOnce, $bodyJsTwice, 'ViewHookListener is idempotent on repeat invocation');
 
     echo "Results: {$passed} passed, {$failed} failed.\n";
     exit($failed === 0 ? 0 : 1);
